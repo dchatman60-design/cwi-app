@@ -1,3 +1,4 @@
+import PartPhoto from '../../components/PartPhoto'
 import { hasRealDescription, priceLabel } from './catalog'
 
 /** One search result: part number, description, type, and price. */
@@ -8,6 +9,7 @@ export default function ProductRow({ product, onClick, trailing, uses = 0 }) {
       onClick={() => onClick(product)}
       className="flex min-h-16 w-full items-start gap-3 px-4 py-3 text-left active:bg-slate-50"
     >
+      <PartPhoto item={{ product_id: product.id, sku: product.sku }} className="size-14" />
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <span className="font-bold break-all text-slate-900">{product.sku}</span>

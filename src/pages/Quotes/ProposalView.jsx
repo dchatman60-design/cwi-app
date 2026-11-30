@@ -9,6 +9,7 @@ import { elementToPdf, printUnsupported, sharePdf } from '../../lib/pdf'
 import { toast } from '../../lib/toast'
 import { countOpenings, doorsIn } from '../Openings/openings'
 import { groupByScope, scopeLines } from '../Openings/scope'
+import { PartPhotoStrip } from '../../components/PartPhoto'
 import CutSheet, { describeMaterial } from './CutSheet'
 import { useQuoteOptions } from './QuoteOptions'
 import InternalBreakdown from './InternalBreakdown'
@@ -72,6 +73,8 @@ export default function ProposalView({ quote, sections, totals, diagramsByOpenin
   const [pdf, setPdf] = useState({ status: 'idle', blob: null, view: null })
   const pdfName = `${quoteTitle(quote).replace(/[\\/:*?"<>|]+/g, '-')} - ${VIEWS.find((v) => v.value === view)?.label}.pdf`
   const ready = pdf.status === 'ready' && pdf.view === view
+
+  const [showPartPhotos, setShowPartPhotos] = useState(true)
 
   async function handlePrint() {
     if (!printUnsupported()) return window.print()
@@ -183,6 +186,14 @@ export default function ProposalView({ quote, sections, totals, diagramsByOpenin
         <InternalBreakdown quote={quote} sections={sections} totals={totals} deposit={deposit} balance={balance} />
       ) : (
 
+      <>
+      <label className="mb-3 flex min-h-11 items-center gap-3 print:hidden">
+        <input type="checkbox" className="size-5 accent-blue-700" checked={showPartPhotos} onChange={(e) => setShowPartPhotos(e.target.checked)} />
+        <span>
+          <span className="font-medium">Show part photos</span>
+          <span className="block text-xs text-slate-500">Photos from the Parts Library under each door, with plain part names.</span>
+        </span>
+      </label>
       <article className="rounded-xl border border-slate-200 bg-white p-5 text-slate-900 sm:p-8 print:border-0 print:p-0 print:text-[14px]">
         {/* Letterhead */}
         <header className="flex items-start gap-4 border-b-2 border-slate-900 pb-4">
@@ -263,6 +274,7 @@ export default function ProposalView({ quote, sections, totals, diagramsByOpenin
                         ))}
                       </ul>
                     )}
+                    {showPartPhotos && <PartPhotoStrip eager items={g.openings.flatMap((d) => d.section.items)} />}
                     {showDetails &&
                       g.openings.map((d) =>
                         d.section.items.length ? (
@@ -420,6 +432,7 @@ export default function ProposalView({ quote, sections, totals, diagramsByOpenin
           </div>
         </footer>
       </article>
+      </>
       )}
       </div>
     </div>

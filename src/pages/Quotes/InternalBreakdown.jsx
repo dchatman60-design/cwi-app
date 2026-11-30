@@ -1,3 +1,4 @@
+import PartPhoto from '../../components/PartPhoto'
 import { currency, trimNumber } from '../../lib/format'
 import { hasRealDescription } from '../Search/catalog'
 import { countOpenings, doorsIn } from '../Openings/openings'
@@ -112,8 +113,9 @@ export default function InternalBreakdown({ quote, sections, totals, deposit, ba
               </h2>
               <ul className="mt-1 divide-y divide-slate-100 text-sm">
                 {section.items.map((item) => (
-                  <li key={item.id} className="flex items-baseline justify-between gap-3 py-1">
-                    <span className="min-w-0 break-words">
+                  <li key={item.id} className="flex items-center justify-between gap-3 py-1">
+                    <PartPhoto item={item} eager className="size-10" />
+                    <span className="min-w-0 flex-1 break-words">
                       {isService(item) ? (
                         item.description
                       ) : (

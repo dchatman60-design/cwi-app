@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { EditIcon, TrashIcon } from '../../components/icons'
 import NumberInput from '../../components/NumberInput'
+import PartPhoto from '../../components/PartPhoto'
 import { Badge, Card, inputClass } from '../../components/ui'
 import { currency, formatMeasurement, trimNumber } from '../../lib/format'
 import { partLabel } from '../Drawing/measurementParts'
@@ -25,6 +26,7 @@ export default function QuoteItemRow({ item, measurements = [], onUpdate, onRemo
   return (
     <Card className="p-3">
       <div className="flex items-start gap-2">
+        <PartPhoto item={item} className="size-16" />
         <div className="min-w-0 flex-1">
           {service ? (
             <>

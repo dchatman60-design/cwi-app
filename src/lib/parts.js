@@ -4,9 +4,9 @@
 // identified (needs_part_number). Part numbers are internal: customer-facing
 // pages show the part's plain name only.
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { removeFiles, supabase } from './supabase'
-import { must, mustDelete, useQuery } from './useQuery'
+import { must, mustDelete } from './useQuery'
 
 export const PART_BUCKET = 'part-photos'
 export const PART_SELECT = '*, photos:part_photos(*), product:product_id(id, sku, description, list_price, uom)'
@@ -30,15 +30,37 @@ export async function fetchParts() {
   return rows.map(tidy)
 }
 
-/** All parts with their photos. Reloads when any part changes elsewhere in the app. */
+// One shared copy of the library for every screen (lists show a photo per row)
+let store = { data: undefined, error: null, loading: false }
+let inflight = null
+const subscribers = new Set()
+const publish = (next) => {
+  store = { ...store, ...next }
+  subscribers.forEach((fn) => fn(store))
+}
+function loadParts() {
+  if (inflight) return inflight
+  publish({ loading: true })
+  inflight = fetchParts()
+    .then((data) => publish({ data, error: null, loading: false }))
+    .catch((error) => publish({ error, loading: false }))
+    .finally(() => {
+      inflight = null
+    })
+  return inflight
+}
+if (typeof window !== 'undefined') window.addEventListener(PARTS_CHANGED_EVENT, () => loadParts())
+
+/** All parts with their photos, shared across the app. Reloads when any part changes. */
 export function useParts() {
-  const q = useQuery('parts', fetchParts)
-  const { reload } = q
+  const [state, setState] = useState(store)
   useEffect(() => {
-    window.addEventListener(PARTS_CHANGED_EVENT, reload)
-    return () => window.removeEventListener(PARTS_CHANGED_EVENT, reload)
-  }, [reload])
-  return q
+    subscribers.add(setState)
+    setState(store)
+    if (store.data === undefined && !inflight) loadParts()
+    return () => subscribers.delete(setState)
+  }, [])
+  return { ...state, reload: loadParts }
 }
 
 export const notifyPartsChanged = () => window.dispatchEvent(new Event(PARTS_CHANGED_EVENT))
