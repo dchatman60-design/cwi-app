@@ -29,7 +29,11 @@ export function doorFeatures(opening, rows, lines) {
   const scope = lines.join(' \n ').toLowerCase()
   const find = (re) => rows.find((r, i) => re.test(rowText[i]))
   const label = (row, fallback) =>
-    row ? [row.material, row.finish && row.finish.toLowerCase()].filter(Boolean).join(', ') : fallback
+    row
+      ? [row.material, row.finish && !String(row.material || '').toLowerCase().includes(row.finish.toLowerCase()) && row.finish.toLowerCase()]
+          .filter(Boolean)
+          .join(', ')
+      : fallback
   const brassy = (row) => /brass|bronze/i.test(`${row?.material || ''} ${row?.finish || ''} ${row?.part?.material || ''}`)
 
   const seal = find(/weatherstrip|door seal|q-lon/)
@@ -163,7 +167,7 @@ export default function WorkDiagram({ opening, rows, lines, measurements }) {
         {num('seal') && <Balloon x={FX + FW + 14} y={FY + 60} n={num('seal')} color={SEAL} />}
         {num('smoke') && <Balloon x={FX + FW + 14} y={FY + 100} n={num('smoke')} color={SMOKE} />}
         {num('threshold') && <Balloon x={FX + FW + 14} y={floor - 10} n={num('threshold')} color={f.threshold.brass ? BRASS_DARK : MUTED} />}
-        {num('sill') && <Balloon x={FX - 2} y={floor + 22} n={num('sill')} color={BRASS_DARK} />}
+        {num('sill') && <Balloon x={FX - 16} y={floor - 14} n={num('sill')} color={BRASS_DARK} />}
         {num('sweep') && <Balloon x={FX + FW / 2} y={leafBottom - 22} n={num('sweep')} color={SWEEP} />}
         {num('bulb') && <Balloon x={FX + FW / 2 + 26} y={leafBottom - 22} n={num('bulb')} color={SEAL} />}
         {num('window') && <Balloon x={leaves[0] + leafW / 2} y={leafTop + 40} n={num('window')} color={SEAL} />}
@@ -229,7 +233,7 @@ export default function WorkDiagram({ opening, rows, lines, measurements }) {
                 <line x1={doorL + 15} y1={doorBot - 6} x2={doorL - 40} y2={doorBot - 50} stroke={SWEEP} />
                 <Balloon x={doorL - 46} y={doorBot - 56} n={num('sweep')} color={SWEEP} />
                 {f.sweep.concealed && (
-                  <text x={doorL - 60} y={doorBot - 72} fontFamily={FONT} fontSize="10" fill={SWEEP}>hidden in door</text>
+                  <text x={doorL - 46} y={doorBot - 70} fontFamily={FONT} fontSize="10" fill={SWEEP} textAnchor="middle">hidden in door</text>
                 )}
               </g>
             )}
