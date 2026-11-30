@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { SearchIcon } from '../../components/icons'
 import { EditIcon } from '../../components/icons'
 import { Button, Card, EmptyState, ErrorMessage, inputClass, PageHeader, Sheet, Spinner } from '../../components/ui'
@@ -7,6 +8,8 @@ import AddToQuoteSheet from './AddToQuoteSheet'
 import EditDescriptionSheet from './EditDescriptionSheet'
 import PopularProducts from './PopularProducts'
 import ProductRow from './ProductRow'
+import SignedImage from '../../components/SignedImage'
+import { PART_BUCKET, partForItem, useParts } from '../../lib/parts'
 import { CATEGORIES, hasRealDescription, priceLabel, useProductSearch, usesOf } from './catalog'
 
 const DETAIL_FIELDS = [
@@ -25,6 +28,9 @@ const DETAIL_FIELDS = [
 ]
 
 function ProductDetail({ product, uses, onClose, onAddToQuote, onEdit }) {
+  const { data: parts } = useParts()
+  const part = partForItem({ product_id: product.id, sku: product.sku }, parts || [])
+  const images = part ? [...part.photos, ...part.diagrams] : []
   return (
     <Sheet
       open
@@ -36,6 +42,13 @@ function ProductDetail({ product, uses, onClose, onAddToQuote, onEdit }) {
         </Button>
       }
     >
+      {images.length > 0 && (
+        <Link to="/parts" className="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1">
+          {images.map((img) => (
+            <SignedImage key={img.id} bucket={PART_BUCKET} path={img.storage_path} alt={part.name} className="h-32 w-24 shrink-0 rounded-lg object-cover" />
+          ))}
+        </Link>
+      )}
       <div className="text-2xl font-bold">{priceLabel(product)}</div>
       {product.price_per_lf !== null && product.uom !== 'ft' && (
         <div className="text-sm text-slate-500">{currency(product.price_per_lf)} per linear foot</div>
@@ -81,7 +94,18 @@ export default function ProductSearch() {
 
   return (
     <div>
-      <PageHeader title="Product Search" subtitle="Pemko catalog · July 2026 list prices" />
+      <PageHeader
+        title="Product Search"
+        subtitle="Pemko catalog · July 2026 list prices"
+        action={
+          <Link
+            to="/parts"
+            className="inline-flex min-h-11 items-center rounded-lg bg-white px-3 font-semibold text-blue-700 ring-1 ring-slate-200 active:bg-slate-50"
+          >
+            Parts library
+          </Link>
+        }
+      />
 
       <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 space-y-2 bg-slate-50 px-4 pb-3">
         <div className="relative">

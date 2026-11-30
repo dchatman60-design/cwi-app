@@ -19,6 +19,7 @@ const TaskDetail = lazy(() => import('./pages/Tasks/TaskDetail'))
 const ScheduleCalendar = lazy(() => import('./pages/Schedule/ScheduleCalendar'))
 const UserList = lazy(() => import('./pages/Admin/UserList'))
 const MeasureCard = lazy(() => import('./pages/Drawing/MeasureCard'))
+const PartsLibrary = lazy(() => import('./pages/Parts/PartsLibrary'))
 
 function FullScreenSpinner() {
   return (
@@ -72,6 +73,7 @@ export default function App() {
         <Route element={<Layout />}>
           <Route index element={<Dashboard />} />
           <Route path="search" element={<ProductSearch />} />
+          <Route path="parts" element={<PartsLibrary />} />
           <Route path="jobs" element={<JobList />} />
           <Route path="jobs/:id" element={<JobDetail />} />
           <Route path="jobs/:jobId/openings/:openingId" element={<OpeningDetail />} />

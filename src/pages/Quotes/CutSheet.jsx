@@ -6,6 +6,11 @@ import { countOpenings, doorsIn, openingTypeLabel } from '../Openings/openings'
 import { scopeLines } from '../Openings/scope'
 import { hasRealDescription } from '../Search/catalog'
 import { useState } from 'react'
+import SignedImage from '../../components/SignedImage'
+import { MEDIA_BUCKET } from '../../lib/media'
+import { PART_BUCKET, partForItem, useParts } from '../../lib/parts'
+import { bucketForLayer, supabase } from '../../lib/supabase'
+import { useQuery } from '../../lib/useQuery'
 import { isService, linesSubtotal, quoteTotals } from './quotes'
 
 // Finish words pulled out of a catalog description into their own column
@@ -31,17 +36,66 @@ export function describeMaterial(item) {
   }
 }
 
-/** Product lines for one door, same part merged into one row. */
-function materialRows(items) {
+const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s)
+
+/**
+ * Product lines for one door, same part merged into one row. A line that
+ * matches a library part takes the part's plain name and photo; a labor /
+ * service line that is really a part (custom sill cover) becomes a material.
+ */
+function materialRows(items, parts = []) {
   const rows = new Map()
   for (const item of items) {
-    if (isService(item)) continue
-    const key = item.product_id || item.sku || item.description
+    const part = partForItem(item, parts)
+    if (isService(item) && !part) continue
+    const key = part ? `part:${part.id}` : item.product_id || item.sku || item.description
     const row = rows.get(key)
     if (row) row.quantity += Number(item.quantity || 0)
-    else rows.set(key, { ...describeMaterial(item), sku: item.sku, uom: item.uom || 'ea', quantity: Number(item.quantity || 0) })
+    else {
+      const d = describeMaterial(item)
+      rows.set(key, {
+        ...d,
+        material: part ? cap(part.name) : d.material,
+        finish: d.finish || (part?.finish ? cap(part.finish) : ''),
+        part,
+        sku: item.sku,
+        uom: item.uom || 'ea',
+        quantity: Number(item.quantity || 0),
+      })
+    }
   }
   return [...rows.values()]
+}
+
+/** Opening photos from the job record (camera roll photos, annotated photos, diagrams), newest first. */
+function useOpeningPhotos(jobId) {
+  const { data } = useQuery(`cutsheet-photos:${jobId}`, async () => {
+    if (!jobId) return new Map()
+    const [media, drawings] = await Promise.all([
+      supabase.from('job_media').select('id, opening_id, storage_path, caption, created_at').eq('job_id', jobId).eq('media_type', 'photo').not('opening_id', 'is', null),
+      supabase.from('job_photos').select('id, opening_id, storage_path, layer, created_at').eq('job_id', jobId).in('layer', [2, 3]).not('opening_id', 'is', null),
+    ])
+    const all = [
+      ...(media.data || []).map((m) => ({ ...m, bucket: MEDIA_BUCKET })),
+      ...(drawings.data || []).map((d) => ({ ...d, bucket: bucketForLayer(d.layer), diagram: d.layer === 3 })),
+    ].sort((a, b) => (b.diagram ? 1 : 0) - (a.diagram ? 1 : 0) || String(b.created_at).localeCompare(String(a.created_at)))
+    const byOpening = new Map()
+    for (const p of all) byOpening.set(p.opening_id, [...(byOpening.get(p.opening_id) || []), p])
+    return byOpening
+  })
+  return data || new Map()
+}
+
+function Toggle({ checked, onChange, label, hint }) {
+  return (
+    <label className="flex min-h-11 items-center gap-3">
+      <input type="checkbox" className="size-5 accent-blue-700" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span>
+        <span className="font-medium">{label}</span>
+        {hint && <span className="block text-xs text-slate-500">{hint}</span>}
+      </span>
+    </label>
+  )
 }
 
 /** Materials / labor / total for one door (per door too, for pairs and bi-folds). */
@@ -87,6 +141,11 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
   const general = sections.find((s) => !s.opening)
   const counts = countOpenings(worked.map((s) => s.opening))
   const [showPrices, setShowPrices] = useState(true)
+  const [showDoorPhotos, setShowDoorPhotos] = useState(true)
+  const [showParts, setShowParts] = useState(true)
+  const { data: partsData } = useParts()
+  const parts = partsData || []
+  const doorPhotos = useOpeningPhotos(quote.job_id || quote.job?.id)
 
   // Price per door: its lines with markup plus its share of install labor (in
   // proportion to its lines), so the door prices add up exactly to Total Job.
@@ -114,12 +173,26 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
   const pricesComplete = !labor || base > 0
 
   const missing = new Set()
-  for (const s of sections) for (const r of materialRows(s.items)) if (!r.material) missing.add(r.sku)
+  for (const s of sections) for (const r of materialRows(s.items, parts)) if (!r.material) missing.add(r.sku)
+
+  // Every library part on this quote, once, with the doors it goes on
+  const used = new Map()
+  for (const s of [...worked, ...(general ? [general] : [])]) {
+    for (const r of materialRows(s.items, parts)) {
+      if (!r.part) continue
+      const u = used.get(r.part.id) || { part: r.part, finish: r.finish, doors: [] }
+      u.doors.push(s.opening ? s.opening.opening_name : 'General')
+      used.set(r.part.id, u)
+    }
+  }
+  const reference = [...used.values()].filter((u) => u.part.photos.length || u.part.diagrams.length || u.part.description)
+  const noPhoto = [...used.values()].filter((u) => !u.part.photos.length && !u.part.diagrams.length)
 
   const block = (sec) => {
     const o = sec.opening
-    const rows = materialRows(sec.items)
-    const services = sec.items.filter(isService).map((i) => i.description)
+    const rows = materialRows(sec.items, parts)
+    const services = sec.items.filter((i) => isService(i) && !partForItem(i, parts)).map((i) => i.description)
+    const photos = o && showDoorPhotos ? (doorPhotos.get(o.id) || []).slice(0, 2) : []
     const lines = o && !quote.items_only ? scopeLines(o) : []
     const n = o ? doorsIn(o) : 0
     return (
@@ -138,12 +211,25 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
           {showPrices && pricesComplete && <PriceBox p={prices.get(sec.key)} n={n} />}
         </div>
         <Measurements list={sec.measurements} />
-        {(lines.length > 0 || services.length > 0) && (
-          <ul className="mt-1 list-disc pl-5 text-sm">
-            {[...new Set([...lines, ...services])].map((l) => (
-              <li key={l}>{l}</li>
+        {photos.length > 0 && (
+          <div className="mt-2 flex gap-2">
+            {photos.map((p) => (
+              <figure key={p.id} className="w-40">
+                <SignedImage eager bucket={p.bucket} path={p.storage_path} alt={o.opening_name} className="h-40 w-40 rounded-md object-cover ring-1 ring-slate-200" />
+                {p.diagram && <figcaption className="text-xs text-slate-500">Diagram</figcaption>}
+              </figure>
             ))}
-          </ul>
+          </div>
+        )}
+        {(lines.length > 0 || services.length > 0) && (
+          <>
+            <div className="mt-2 text-xs font-semibold text-slate-500 uppercase">Work to be performed</div>
+            <ol className="mt-0.5 list-decimal pl-5 text-sm">
+              {[...new Set([...lines, ...services])].map((l) => (
+                <li key={l}>{l}</li>
+              ))}
+            </ol>
+          </>
         )}
         {rows.length > 0 && (
           <table className="mt-2 w-full table-fixed border-collapse text-sm">
@@ -163,7 +249,12 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
               {rows.map((r, i) => (
                 <tr key={i} className="border-b border-slate-100 align-top">
                   <td className="py-1 pr-2 break-words">
-                    {r.material || <span className="text-amber-700 italic">Description needed</span>}
+                    <div className="flex items-center gap-2">
+                      {showParts && r.part?.photos[0] && (
+                        <SignedImage eager bucket={PART_BUCKET} path={r.part.photos[0].storage_path} alt="" className="size-9 shrink-0 rounded object-cover ring-1 ring-slate-200" />
+                      )}
+                      <span>{r.material || <span className="text-amber-700 italic">Description needed</span>}</span>
+                    </div>
                   </td>
                   <td className="py-1 pr-2">{r.finish}</td>
                   <td className="py-1 text-right tabular-nums">
@@ -180,15 +271,26 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
 
   return (
     <article className="rounded-xl border border-slate-200 bg-white p-5 text-slate-900 sm:p-8 print:border-0 print:p-0 print:text-[13px]">
-      <label className="mb-4 flex min-h-11 items-center gap-3 print:hidden">
-        <input type="checkbox" className="size-5 accent-blue-700" checked={showPrices} onChange={(e) => setShowPrices(e.target.checked)} />
-        <span>
-          <span className="font-medium">Show price per door</span>
-          <span className="block text-xs text-slate-500">
-            Materials and labor for each door, with the door total. They add up to Total Job.
-          </span>
-        </span>
-      </label>
+      <div className="mb-4 print:hidden">
+        <Toggle
+          checked={showPrices}
+          onChange={setShowPrices}
+          label="Show price per door"
+          hint="Materials and labor for each door, with the door total. They add up to Total Job."
+        />
+        <Toggle checked={showDoorPhotos} onChange={setShowDoorPhotos} label="Show door photos" hint="Up to two photos per door from the job record." />
+        <Toggle
+          checked={showParts}
+          onChange={setShowParts}
+          label="Show part photos & drawings"
+          hint="From the Parts Library: a thumbnail on each material, and a reference page of every part."
+        />
+      </div>
+      {showParts && noPhoto.length > 0 && (
+        <div className="mb-4 rounded-lg bg-slate-100 p-3 text-sm text-slate-700 print:hidden">
+          No photo yet in the Parts Library for: {noPhoto.map((u) => u.part.name).join(', ')}.
+        </div>
+      )}
       {showPrices && !pricesComplete && (
         <div className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200 print:hidden">
           No door has priced lines yet, so labor can't be split across doors. Add products or labor lines to the doors.
@@ -243,6 +345,40 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
         {general && general.items.length > 0 && block(general)}
         {!worked.length && <p className="text-sm text-slate-500 italic">No doors on this quote yet.</p>}
       </div>
+
+      {showParts && reference.length > 0 && (
+        <div className="mt-6">
+          <h2 className="font-bold uppercase">Materials reference</h2>
+          <p className="text-sm text-slate-600">Photos and drawings of the materials above, and where each one goes.</p>
+          <div className="mt-2 space-y-3">
+            {reference.map(({ part, finish, doors }) => {
+              const imgs = [...part.photos.slice(0, 2), ...part.diagrams.slice(0, 2)]
+              return (
+                <section key={part.id} className="break-inside-avoid border-t border-slate-300 pt-3">
+                  <h3 className="font-bold">{cap(part.name)}</h3>
+                  <div className="text-sm text-slate-600">
+                    {[part.material && cap(part.material), finish || (part.finish && cap(part.finish))].filter(Boolean).join(' · ')}
+                  </div>
+                  {part.description && <p className="mt-1 text-sm">{part.description}</p>}
+                  {imgs.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {imgs.map((img) => (
+                        <figure key={img.id} className="w-40">
+                          <SignedImage eager bucket={PART_BUCKET} path={img.storage_path} alt={part.name} className="h-48 w-40 rounded-md object-cover ring-1 ring-slate-200" />
+                          {img.kind === 'diagram' && <figcaption className="text-xs text-slate-500">Spec drawing</figcaption>}
+                        </figure>
+                      ))}
+                    </div>
+                  )}
+                  <p className="mt-1 text-sm text-slate-700">
+                    <span className="font-semibold">Used at:</span> {[...new Set(doors)].join(', ')}
+                  </p>
+                </section>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="mt-6 border-t-2 border-slate-900 pt-3 print:mt-4">
         {showPrices && pricesComplete && (
