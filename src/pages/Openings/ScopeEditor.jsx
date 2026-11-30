@@ -3,16 +3,33 @@ import { PlusIcon } from '../../components/icons'
 import { Card, inputClass } from '../../components/ui'
 import { supabase } from '../../lib/supabase'
 import { toast } from '../../lib/toast'
-import { FINISHES, mainScope, scopePart, scopePresets, withFinish } from './scope'
+import { useParts } from '../../lib/parts'
+import { FINISHES, isDetailedScope, mainScope, scopePart, scopePresets, withFinish } from './scope'
+import { buildWorkSteps } from './workSteps'
+import WorkStepsSheet from './WorkStepsSheet'
 
 const boxClass = inputClass.replace('block w-full ', '')
+
+const KEYWORDS = [/rehang/i, /weatherstrip/i, /threshold/i, /sill cover/i, /sweep|brush/i]
+/** Checkbox lines that match written-out steps (going back from detailed steps). */
+const quickFromSteps = (type, steps) =>
+  mainScope(type)
+    .filter((m) => {
+      const re = KEYWORDS.find((k) => k.test(m.line))
+      return re && steps.some((st) => re.test(st))
+    })
+    .map((m) => m.line)
 
 /**
  * "Scope on proposal" for one door: tap the work being done, or type your
  * own line. Saves as you go. The proposal lists these under the door.
  */
-export default function ScopeEditor({ opening, onSaved }) {
+export default function ScopeEditor({ opening, quoteItems = [], onSaved }) {
   const [items, setItems] = useState(() => opening.scope_items || [])
+  const [editingSteps, setEditingSteps] = useState(null) // initial steps when the sheet is open
+  const { data: parts } = useParts()
+  const detailed = isDetailedScope(items)
+  const draftSteps = () => buildWorkSteps({ ...opening, finish, scope_items: items }, quoteItems, parts || [])
   const [custom, setCustom] = useState('')
   const main = mainScope(opening.opening_type)
   const presets = scopePresets(opening.opening_type)
@@ -82,8 +99,45 @@ export default function ScopeEditor({ opening, onSaved }) {
     <Card className="space-y-3 p-4">
       <div>
         <h3 className="font-semibold">Work on this door</h3>
-        <p className="text-xs text-slate-500">Listed under this door on the proposal (as &ldquo;Furnish and install …&rdquo;). The proposal shows one total, not per-door prices.</p>
+        <p className="text-xs text-slate-500">
+          {detailed
+            ? 'Written-out steps. They print in this order under the door on the proposal and cut sheet.'
+            : 'Listed under this door on the proposal (as \u201cFurnish and install \u2026\u201d). The proposal shows one total, not per-door prices.'}
+        </p>
       </div>
+      {detailed ? (
+        <div>
+          <div className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Work to be performed</div>
+          <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm">
+            {items.map((l, i) => (
+              <li key={i}>{l}</li>
+            ))}
+          </ol>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setEditingSteps(items)} className="min-h-11 rounded-lg border border-blue-700 bg-white px-3 font-semibold text-blue-700 active:bg-blue-50">
+              Edit steps
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (window.confirm('Go back to quick checkboxes? The written steps will be replaced.')) save(quickFromSteps(opening.opening_type, items))
+              }}
+              className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 active:bg-slate-100"
+            >
+              Use quick checkboxes
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+      <button
+        type="button"
+        onClick={() => setEditingSteps(draftSteps())}
+        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-blue-700 px-3 font-semibold text-white active:bg-blue-800"
+      >
+        Write detailed work steps
+      </button>
+      <p className="-mt-1 text-xs text-slate-500">Turns the parts on this door and the work checked below into step-by-step work to be performed. You review it before it saves.</p>
       <div className="grid grid-cols-2 gap-2">
         {main.map((m) => {
           const current = mainItem(m)
@@ -104,6 +158,8 @@ export default function ScopeEditor({ opening, onSaved }) {
           )
         })}
       </div>
+        </>
+      )}
       <div>
         <div className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Finish</div>
         <p className="text-xs text-slate-500">
@@ -138,6 +194,8 @@ export default function ScopeEditor({ opening, onSaved }) {
           </button>
         )}
       </div>
+      {!detailed && (
+        <>
       <div className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Other work</div>
       <div className="flex flex-wrap gap-2">
         {[...others, ...extras].map((line) => {
@@ -173,6 +231,17 @@ export default function ScopeEditor({ opening, onSaved }) {
           <PlusIcon className="size-5" /> Add
         </button>
       </form>
+        </>
+      )}
+      {editingSteps && (
+        <WorkStepsSheet
+          title={`Work steps — ${opening.opening_name}`}
+          initial={editingSteps}
+          onRebuild={draftSteps}
+          onSave={save}
+          onClose={() => setEditingSteps(null)}
+        />
+      )}
     </Card>
   )
 }

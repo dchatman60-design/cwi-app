@@ -89,7 +89,7 @@ export default function OpeningProducts({ job, opening, onScopeSaved }) {
 
   return (
     <div className="space-y-3">
-      <ScopeEditor key={opening.id} opening={opening} onSaved={onScopeSaved} />
+      <ScopeEditor key={opening.id} opening={opening} quoteItems={items} onSaved={onScopeSaved} />
       <ErrorMessage error={quoteQ.error || itemsQ.error} />
       {quote ? (
         <Card className="flex items-center justify-between gap-3 px-4 py-3">

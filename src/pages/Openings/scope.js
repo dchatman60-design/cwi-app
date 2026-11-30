@@ -59,9 +59,14 @@ export function scopePart(line) {
   return key ? { key, variant: m[2].trim() } : null
 }
 
+/** True when a door's scope is written-out steps (kept in the order written, not re-sorted). */
+export const isDetailedScope = (items) => (items || []).some((l) => /[.;]\s*$/.test(String(l).trim()) || String(l).length > 70)
+
 /** A door's scope lines as the proposal prints them (finish applied, in order). */
-export const scopeLines = (opening) =>
-  sortScope((opening.scope_items || []).filter((s) => s && s.trim())).map((l) => withFinish(l, opening.finish))
+export const scopeLines = (opening) => {
+  const items = (opening.scope_items || []).filter((s) => s && s.trim())
+  return isDetailedScope(items) ? items : sortScope(items).map((l) => withFinish(l, opening.finish))
+}
 
 const scopeKey = (items) => items.map((s) => s.trim().toLowerCase()).join('|')
 
