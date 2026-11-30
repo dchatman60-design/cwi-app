@@ -7,11 +7,9 @@ import { scopeLines } from '../Openings/scope'
 import { hasRealDescription } from '../Search/catalog'
 import { useState } from 'react'
 import SignedImage from '../../components/SignedImage'
-import { MEDIA_BUCKET } from '../../lib/media'
 import { PART_BUCKET, partForItem, useParts } from '../../lib/parts'
-import { bucketForLayer, supabase } from '../../lib/supabase'
-import { useQuery } from '../../lib/useQuery'
 import { isService, linesSubtotal, quoteTotals } from './quotes'
+import WorkDiagram from './WorkDiagram'
 
 // Finish words pulled out of a catalog description into their own column
 const FINISH_RE =
@@ -65,25 +63,6 @@ function materialRows(items, parts = []) {
     }
   }
   return [...rows.values()]
-}
-
-/** Opening photos from the job record (camera roll photos, annotated photos, diagrams), newest first. */
-function useOpeningPhotos(jobId) {
-  const { data } = useQuery(`cutsheet-photos:${jobId}`, async () => {
-    if (!jobId) return new Map()
-    const [media, drawings] = await Promise.all([
-      supabase.from('job_media').select('id, opening_id, storage_path, caption, created_at').eq('job_id', jobId).eq('media_type', 'photo').not('opening_id', 'is', null),
-      supabase.from('job_photos').select('id, opening_id, storage_path, layer, created_at').eq('job_id', jobId).in('layer', [2, 3]).not('opening_id', 'is', null),
-    ])
-    const all = [
-      ...(media.data || []).map((m) => ({ ...m, bucket: MEDIA_BUCKET })),
-      ...(drawings.data || []).map((d) => ({ ...d, bucket: bucketForLayer(d.layer), diagram: d.layer === 3 })),
-    ].sort((a, b) => (b.diagram ? 1 : 0) - (a.diagram ? 1 : 0) || String(b.created_at).localeCompare(String(a.created_at)))
-    const byOpening = new Map()
-    for (const p of all) byOpening.set(p.opening_id, [...(byOpening.get(p.opening_id) || []), p])
-    return byOpening
-  })
-  return data || new Map()
 }
 
 function Toggle({ checked, onChange, label, hint }) {
@@ -141,11 +120,10 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
   const general = sections.find((s) => !s.opening)
   const counts = countOpenings(worked.map((s) => s.opening))
   const [showPrices, setShowPrices] = useState(true)
-  const [showDoorPhotos, setShowDoorPhotos] = useState(true)
+  const [showDiagrams, setShowDiagrams] = useState(true)
   const [showParts, setShowParts] = useState(true)
   const { data: partsData } = useParts()
   const parts = partsData || []
-  const doorPhotos = useOpeningPhotos(quote.job_id || quote.job?.id)
 
   // Price per door: its lines with markup plus its share of install labor (in
   // proportion to its lines), so the door prices add up exactly to Total Job.
@@ -192,7 +170,7 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
     const o = sec.opening
     const rows = materialRows(sec.items, parts)
     const services = sec.items.filter((i) => isService(i) && !partForItem(i, parts)).map((i) => i.description)
-    const photos = o && showDoorPhotos ? (doorPhotos.get(o.id) || []).slice(0, 2) : []
+    const partPhotos = showParts ? rows.filter((r) => r.part?.photos[0]) : []
     const lines = o && !quote.items_only ? scopeLines(o) : []
     const n = o ? doorsIn(o) : 0
     return (
@@ -211,12 +189,13 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
           {showPrices && pricesComplete && <PriceBox p={prices.get(sec.key)} n={n} />}
         </div>
         <Measurements list={sec.measurements} />
-        {photos.length > 0 && (
-          <div className="mt-2 flex gap-2">
-            {photos.map((p) => (
-              <figure key={p.id} className="w-40">
-                <SignedImage eager bucket={p.bucket} path={p.storage_path} alt={o.opening_name} className="h-40 w-40 rounded-md object-cover ring-1 ring-slate-200" />
-                {p.diagram && <figcaption className="text-xs text-slate-500">Diagram</figcaption>}
+        {o && showDiagrams && <WorkDiagram opening={o} rows={rows} lines={lines} measurements={sec.measurements} />}
+        {partPhotos.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-2">
+            {partPhotos.map((r) => (
+              <figure key={r.part.id} className="w-28">
+                <SignedImage eager bucket={PART_BUCKET} path={r.part.photos[0].storage_path} alt={r.material} className="h-32 w-28 rounded-md object-cover ring-1 ring-slate-200" />
+                <figcaption className="mt-0.5 text-[11px] leading-tight text-slate-700">{r.material}</figcaption>
               </figure>
             ))}
           </div>
@@ -249,12 +228,7 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
               {rows.map((r, i) => (
                 <tr key={i} className="border-b border-slate-100 align-top">
                   <td className="py-1 pr-2 break-words">
-                    <div className="flex items-center gap-2">
-                      {showParts && r.part?.photos[0] && (
-                        <SignedImage eager bucket={PART_BUCKET} path={r.part.photos[0].storage_path} alt="" className="size-9 shrink-0 rounded object-cover ring-1 ring-slate-200" />
-                      )}
-                      <span>{r.material || <span className="text-amber-700 italic">Description needed</span>}</span>
-                    </div>
+                    {r.material || <span className="text-amber-700 italic">Description needed</span>}
                   </td>
                   <td className="py-1 pr-2">{r.finish}</td>
                   <td className="py-1 text-right tabular-nums">
@@ -278,12 +252,17 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
           label="Show price per door"
           hint="Materials and labor for each door, with the door total. They add up to Total Job."
         />
-        <Toggle checked={showDoorPhotos} onChange={setShowDoorPhotos} label="Show door photos" hint="Up to two photos per door from the job record." />
+        <Toggle
+          checked={showDiagrams}
+          onChange={setShowDiagrams}
+          label="Show work diagrams"
+          hint="A drawing of each door showing where every part goes, with a door-bottom detail."
+        />
         <Toggle
           checked={showParts}
           onChange={setShowParts}
           label="Show part photos & drawings"
-          hint="From the Parts Library: a thumbnail on each material, and a reference page of every part."
+          hint="From the Parts Library: photos of the parts at each door, and a reference page of every part."
         />
       </div>
       {showParts && noPhoto.length > 0 && (
