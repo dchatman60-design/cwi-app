@@ -37,7 +37,7 @@ export function doorFeatures(opening, rows, lines) {
   const brassy = (row) => /brass|bronze/i.test(`${row?.material || ''} ${row?.finish || ''} ${row?.part?.material || ''}`)
 
   const seal = find(/weatherstrip|door seal|q-lon/)
-  const threshold = find(/threshold(?! insert)/)
+  const threshold = rows.find((r, i) => /threshold(?! insert)/.test(rowText[i]) && !/sweep|brush/.test(rowText[i]))
   const insert = find(/threshold insert/)
   const sill = find(/sill cover/)
   const sweep = find(/sweep|door bottom|brush/)
