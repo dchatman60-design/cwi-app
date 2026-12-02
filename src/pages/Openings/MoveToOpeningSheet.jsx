@@ -7,7 +7,7 @@ import { toast } from '../../lib/toast'
 import { must, useQuery } from '../../lib/useQuery'
 import { hasValue, partLabel, sortByPart } from '../Drawing/measurementParts'
 import { isService } from '../Quotes/quotes'
-import { moveToOpening } from './openings'
+import { moveToOpening, sortOpenings } from './openings'
 
 const GENERAL = 'general'
 
@@ -73,7 +73,7 @@ export default function MoveToOpeningSheet({
   const [error, setError] = useState(null)
 
   const { data: openings } = useQuery(`move-openings:${jobId}`, async () =>
-    must(await supabase.from('openings').select('id, opening_name').eq('job_id', jobId).order('created_at')),
+    sortOpenings(must(await supabase.from('openings').select('id, opening_name, opening_type, sort_order, created_at').eq('job_id', jobId).order('created_at'))),
   )
   const { data: measurements, error: measurementsError } = useQuery(
     `move-measurements:${jobId}:${fromOpeningId}:${withMeasurements}`,

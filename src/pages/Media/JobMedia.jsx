@@ -15,6 +15,7 @@ import { getSignedFileUrl, supabase } from '../../lib/supabase'
 import { toast } from '../../lib/toast'
 import { must, useQuery } from '../../lib/useQuery'
 import MediaViewer from './MediaViewer'
+import { sortOpenings } from '../Openings/openings'
 
 export function useSignedMediaUrl(path) {
   return useQuery(`signed:${MEDIA_BUCKET}:${path}`, () => getSignedFileUrl(MEDIA_BUCKET, path, 6 * 3600)).data
@@ -72,7 +73,7 @@ export default function JobMedia({ jobId, openingId = null }) {
   useMediaChanged(jobId, reload)
 
   const { data: openings } = useQuery(`media-openings:${jobId}`, async () =>
-    openingId ? [] : must(await supabase.from('openings').select('id, opening_name').eq('job_id', jobId).order('created_at')),
+    openingId ? [] : sortOpenings(must(await supabase.from('openings').select('id, opening_name, opening_type, sort_order, created_at').eq('job_id', jobId).order('created_at'))),
   )
 
   const shown = (media || []).filter(

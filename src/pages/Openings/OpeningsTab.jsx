@@ -8,7 +8,7 @@ import { must, useQuery } from '../../lib/useQuery'
 import MoveToOpeningSheet from './MoveToOpeningSheet'
 import BulkOpeningsForm from './BulkOpeningsForm'
 import OpeningForm from './OpeningForm'
-import { countOpenings, doorsIn, doorsLabel, formatOpeningCounts, openingTypeLabel } from './openings'
+import { countOpenings, doorsIn, doorsLabel, formatOpeningCounts, groupOpeningsByType, openingTypeLabel } from './openings'
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
@@ -32,6 +32,23 @@ export default function OpeningsTab({ job }) {
     const tally = (rows) => rows.reduce((acc, r) => ({ ...acc, [r.opening_id ?? 'none']: (acc[r.opening_id ?? 'none'] || 0) + 1 }), {})
     return { measurements: tally(measurements), photos: tally(photos) }
   })
+
+  const [reordering, setReordering] = useState(false)
+  const [savingOrder, setSavingOrder] = useState(false)
+  // Swap two openings within a type group, then save the group's order
+  async function move(list, i, dir) {
+    const next = [...list]
+    ;[next[i], next[i + dir]] = [next[i + dir], next[i]]
+    setSavingOrder(true)
+    try {
+      await Promise.all(next.map((o, n) => supabase.from('openings').update({ sort_order: n + 1 }).eq('id', o.id).then(must)))
+      await reload()
+    } catch (err) {
+      toast(err.message, 'error')
+    } finally {
+      setSavingOrder(false)
+    }
+  }
 
   const unassignedMeasurements = counts.data?.measurements.none || 0
   const unassignedPhotos = counts.data?.photos.none || 0
@@ -74,43 +91,68 @@ export default function OpeningsTab({ job }) {
 
       {openings?.length > 0 && <OpeningTotals openings={openings} />}
 
+      {openings?.length > 1 && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => setReordering((r) => !r)}
+            className={`min-h-11 rounded-lg px-3 text-sm font-semibold ${reordering ? 'bg-blue-700 text-white' : 'bg-white text-blue-700 ring-1 ring-slate-200'}`}
+          >
+            {reordering ? 'Done' : 'Change order'}
+          </button>
+        </div>
+      )}
+
       {openings?.length > 0 &&
-        [
-          { key: 'doors', title: 'Doors', list: openings.filter((o) => o.opening_type !== 'window') },
-          { key: 'windows', title: 'Windows', list: openings.filter((o) => o.opening_type === 'window') },
-        ]
-          .filter((sec) => sec.list.length)
-          .map((sec, _i, all) => (
-            <section key={sec.key}>
-              {all.length > 1 && (
-                <h3 className="mb-1.5 px-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">
-                  {sec.title} ({sec.list.length})
-                </h3>
-              )}
-              <Card className="divide-y divide-slate-100">
-                {sec.list.map((o) => {
-                  const m = counts.data?.measurements[o.id] || 0
-                  const p = counts.data?.photos[o.id] || 0
-                  return (
-                    <Link key={o.id} to={`/jobs/${job.id}/openings/${o.id}`} className="block min-h-16 px-4 py-3 active:bg-slate-50">
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="font-semibold break-words">{o.opening_name}</span>
-                        <div className="flex shrink-0 flex-wrap justify-end gap-1">
-                          {o.is_fire_rated && <Badge tone="redSoft">Fire-rated</Badge>}
-                          {o.is_complex && <Badge tone="amber">Review</Badge>}
-                        </div>
+        groupOpeningsByType(openings).map((sec) => (
+          <section key={sec.key}>
+            <h3 className="mb-1.5 px-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+              {sec.title} ({sec.list.length})
+            </h3>
+            <Card className="divide-y divide-slate-100">
+              {sec.list.map((o, i) => {
+                const m = counts.data?.measurements[o.id] || 0
+                const p = counts.data?.photos[o.id] || 0
+                const body = (
+                  <>
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-semibold break-words">{o.opening_name}</span>
+                      <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                        {o.is_fire_rated && <Badge tone="redSoft">Fire-rated</Badge>}
+                        {o.is_complex && <Badge tone="amber">Review</Badge>}
                       </div>
-                      <div className="text-sm text-slate-500">
-                        {openingTypeLabel(o.opening_type)}
-                        {doorsIn(o) > 1 && ` (${doorsLabel(o)})`}
-                        {counts.data && ` · ${plural(m, 'measurement')} · ${plural(p, 'photo')}`}
-                      </div>
-                    </Link>
-                  )
-                })}
-              </Card>
-            </section>
-          ))}
+                    </div>
+                    <div className="text-sm text-slate-500">
+                      {openingTypeLabel(o.opening_type)}
+                      {doorsIn(o) > 1 && ` (${doorsLabel(o)})`}
+                      {counts.data && ` · ${plural(m, 'measurement')} · ${plural(p, 'photo')}`}
+                    </div>
+                  </>
+                )
+                return reordering ? (
+                  <div key={o.id} className="flex min-h-16 items-center gap-2 px-3 py-2">
+                    <div className="min-w-0 flex-1">{body}</div>
+                    <button type="button" disabled={i === 0 || savingOrder} onClick={() => move(sec.list, i, -1)} className="flex size-11 items-center justify-center rounded-lg text-xl text-slate-700 ring-1 ring-slate-200 disabled:text-slate-300" aria-label={`Move ${o.opening_name} up`}>
+                      ↑
+                    </button>
+                    <button type="button" disabled={i === sec.list.length - 1 || savingOrder} onClick={() => move(sec.list, i, 1)} className="flex size-11 items-center justify-center rounded-lg text-xl text-slate-700 ring-1 ring-slate-200 disabled:text-slate-300" aria-label={`Move ${o.opening_name} down`}>
+                      ↓
+                    </button>
+                  </div>
+                ) : (
+                  <Link key={o.id} to={`/jobs/${job.id}/openings/${o.id}`} className="block min-h-16 px-4 py-3 active:bg-slate-50">
+                    {body}
+                  </Link>
+                )
+              })}
+            </Card>
+          </section>
+        ))}
+      {reordering && (
+        <p className="px-1 text-xs text-slate-500">
+          Openings stay grouped by type. This order is used on the Openings tab, the quote, the proposal and the cut sheet.
+        </p>
+      )}
 
       {(unassignedMeasurements > 0 || unassignedPhotos > 0) && (
         <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-4">

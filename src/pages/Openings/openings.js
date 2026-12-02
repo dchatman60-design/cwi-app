@@ -11,6 +11,42 @@ export const OPENING_TYPES = [
   { value: 'other', label: 'Other' },
 ]
 
+/** How openings group on lists, proposals and cut sheets, in this order. */
+export const TYPE_GROUPS = [
+  { key: 'single_door', title: 'Single doors' },
+  { key: 'double_door', title: 'French / double doors' },
+  { key: 'bifold_door', title: 'Bi-fold doors' },
+  { key: 'other', title: 'Other openings' },
+  { key: 'window', title: 'Windows' },
+]
+const typeRank = (o) => {
+  const i = TYPE_GROUPS.findIndex((g) => g.key === o.opening_type)
+  return i < 0 ? 3 : i
+}
+
+/** Openings by type, then the team's order within the type (new ones last, oldest first). */
+export function sortOpenings(list) {
+  return [...(list || [])].sort(
+    (a, b) =>
+      typeRank(a) - typeRank(b) ||
+      (a.sort_order ?? 1e9) - (b.sort_order ?? 1e9) ||
+      String(a.created_at).localeCompare(String(b.created_at)),
+  )
+}
+
+/** [{ key, title, list }] — one entry per type that has openings, in TYPE_GROUPS order. */
+export function groupOpeningsByType(list) {
+  const sorted = sortOpenings(list)
+  return TYPE_GROUPS.map((g) => ({
+    ...g,
+    list: sorted.filter((o) => (TYPE_GROUPS.some((t) => t.key === o.opening_type) ? o.opening_type : 'other') === g.key),
+  })).filter((g) => g.list.length)
+}
+
+/** The title of an opening's type group ("Single doors"). */
+export const typeGroupTitle = (o) =>
+  (TYPE_GROUPS.find((g) => g.key === o?.opening_type) || TYPE_GROUPS[3]).title
+
 export const OPENING_NAME_SUGGESTIONS = [
   'French doors',
   'Front entry',

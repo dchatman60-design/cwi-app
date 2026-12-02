@@ -10,7 +10,7 @@ import { toast } from '../../lib/toast'
 import { must, mustDelete, useQuery } from '../../lib/useQuery'
 import { hasValue, partLabel, sortByPart } from '../Drawing/measurementParts'
 import MoveToOpeningSheet from '../Openings/MoveToOpeningSheet'
-import { countOpenings, doorsIn, openingTypeLabel } from '../Openings/openings'
+import { countOpenings, doorsIn, openingTypeLabel, sortOpenings } from '../Openings/openings'
 import AddProductSheet from './AddProductSheet'
 import ProposalView from './ProposalView'
 import { OptionsCard, ParentPicker } from './QuoteOptions'
@@ -35,8 +35,8 @@ const QUOTE_SELECT =
 function buildSections(openings, items, measurements) {
   const ids = new Set(openings.map((o) => o.id))
   const sorted = sortByPart(measurements)
-  // Doors first, then windows (the proposal prints them as separate sections)
-  const ordered = [...openings.filter((o) => o.opening_type !== 'window'), ...openings.filter((o) => o.opening_type === 'window')]
+  // Single doors, French/double doors, bi-folds, other, then windows — in the team's order within each
+  const ordered = sortOpenings(openings)
   return [
     ...ordered.map((opening) => ({
       key: opening.id,

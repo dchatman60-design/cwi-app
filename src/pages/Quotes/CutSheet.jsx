@@ -2,7 +2,7 @@ import { LogoMark } from '../../components/Logo'
 import { COMPANY } from '../../lib/company'
 import { currency, formatMeasurement, trimNumber } from '../../lib/format'
 import { hasValue, partLabel } from '../Drawing/measurementParts'
-import { countOpenings, doorsIn, openingTypeLabel } from '../Openings/openings'
+import { countOpenings, doorsIn, openingTypeLabel, typeGroupTitle } from '../Openings/openings'
 import { scopeLines } from '../Openings/scope'
 import { hasRealDescription } from '../Search/catalog'
 import { useState } from 'react'
@@ -320,7 +320,20 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
         )}
       </div>
       <div className="mt-2 space-y-3">
-        {worked.map(block)}
+        {worked.map((sec, i) => {
+          const title = typeGroupTitle(sec.opening)
+          const first = i === 0 || typeGroupTitle(worked[i - 1].opening) !== title
+          return (
+            <div key={sec.key}>
+              {first && (
+                <h3 className="mt-4 border-b border-slate-300 pb-1 text-sm font-bold tracking-wide text-slate-700 uppercase">
+                  {title} ({worked.filter((w) => typeGroupTitle(w.opening) === title).length})
+                </h3>
+              )}
+              {block(sec)}
+            </div>
+          )
+        })}
         {general && general.items.length > 0 && block(general)}
         {!worked.length && <p className="text-sm text-slate-500 italic">No doors on this quote yet.</p>}
       </div>

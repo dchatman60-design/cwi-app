@@ -6,6 +6,7 @@ import { toast } from '../../lib/toast'
 import { must, useQuery } from '../../lib/useQuery'
 import { addQuoteItem, createQuote, lastQuoteId, quoteTitle, rememberQuote } from '../Quotes/quotes'
 import { priceLabel } from './catalog'
+import { sortOpenings } from '../Openings/openings'
 
 const NEW = '__new__'
 
@@ -42,7 +43,7 @@ export default function AddToQuoteSheet({ product, onClose }) {
   const openingsJobId = selected === NEW ? jobId : quotes?.find((q) => q.id === selected)?.job_id
   const { data: openings } = useQuery(`add-to-quote-openings:${openingsJobId}`, async () =>
     openingsJobId
-      ? must(await supabase.from('openings').select('id, opening_name').eq('job_id', openingsJobId).order('created_at'))
+      ? sortOpenings(must(await supabase.from('openings').select('id, opening_name, opening_type, sort_order, created_at').eq('job_id', openingsJobId).order('created_at')))
       : [],
   )
   const openingId = openings?.some((o) => o.id === openingChoice) ? openingChoice : ''
