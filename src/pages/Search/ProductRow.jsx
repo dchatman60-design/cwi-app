@@ -18,8 +18,14 @@ export default function ProductRow({ product, onClick, trailing, uses = 0 }) {
         <div className={`text-sm break-words ${hasRealDescription(product) ? 'text-slate-700' : 'text-slate-400 italic'}`}>
           {hasRealDescription(product) ? product.description : 'No description on file'}
         </div>
-        {(product.category || uses > 0) && (
+        {(product.category || uses > 0 || (product.supplier && product.supplier.name !== 'Pemko')) && (
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs font-medium">
+            {product.supplier && product.supplier.name !== 'Pemko' && (
+              <span className="rounded-full bg-slate-800 px-2 py-0.5 text-white">
+                {product.supplier.name}
+                {product.is_custom ? ' · Custom' : ''}
+              </span>
+            )}
             {product.category && <span className="text-blue-700">{product.category}</span>}
             {uses > 0 && (
               <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">

@@ -10,7 +10,8 @@ import PopularProducts from './PopularProducts'
 import ProductRow from './ProductRow'
 import SignedImage from '../../components/SignedImage'
 import { PART_BUCKET, partForItem, useParts } from '../../lib/parts'
-import { CATEGORIES, hasRealDescription, priceLabel, useProductSearch, usesOf } from './catalog'
+import { CATEGORIES, hasRealDescription, isPemko, priceLabel, useProductSearch, useSuppliers, usesOf } from './catalog'
+import ProductForm, { SuppliersSheet } from './ProductForm'
 
 const DETAIL_FIELDS = [
   ['category', 'Product type'],
@@ -27,7 +28,7 @@ const DETAIL_FIELDS = [
   ['notes', 'Notes'],
 ]
 
-function ProductDetail({ product, uses, onClose, onAddToQuote, onEdit }) {
+function ProductDetail({ product, uses, onClose, onAddToQuote, onEdit, onEditProduct }) {
   const { data: parts } = useParts()
   const part = partForItem({ product_id: product.id, sku: product.sku }, parts || [])
   const images = part ? [...part.photos, ...part.diagrams] : []
@@ -56,16 +57,26 @@ function ProductDetail({ product, uses, onClose, onAddToQuote, onEdit }) {
       <p className={`mt-3 ${hasRealDescription(product) ? 'text-slate-800' : 'text-slate-400 italic'}`}>
         {hasRealDescription(product) ? product.description : 'No description on file for this SKU.'}
       </p>
+      {!isPemko(product) && (
+        <p className="mt-1 text-sm font-medium text-slate-600">
+          Supplier: {product.supplier.name}
+          {product.is_custom && ' · Custom made'}
+        </p>
+      )}
       <button
         type="button"
-        onClick={onEdit}
+        onClick={isPemko(product) ? onEdit : onEditProduct}
         className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-lg bg-white px-3 font-medium text-blue-700 ring-1 ring-slate-200 active:bg-slate-50"
       >
         <EditIcon className="size-4" />
-        {hasRealDescription(product) ? 'Edit description' : 'Add a description'}
+        {!isPemko(product) ? 'Edit product' : hasRealDescription(product) ? 'Edit description' : 'Add a description'}
       </button>
       {uses > 0 && <p className="mt-2 text-sm text-amber-800">Used {uses}× on quotes</p>}
       <Card className="mt-4 divide-y divide-slate-100">
+        <div className="px-4 py-3">
+          <div className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Supplier</div>
+          <div className="font-medium">{product.supplier?.name || 'Pemko'}</div>
+        </div>
         <div className="px-4 py-3">
           <div className="text-xs font-semibold tracking-wide text-slate-500 uppercase">Part number</div>
           <div className="font-medium break-all">{product.sku}</div>
@@ -84,11 +95,15 @@ function ProductDetail({ product, uses, onClose, onAddToQuote, onEdit }) {
 export default function ProductSearch() {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
+  const [supplierId, setSupplierId] = useState('')
+  const [productForm, setProductForm] = useState(null) // product being added/edited (non-Pemko)
+  const [showSuppliers, setShowSuppliers] = useState(false)
+  const { data: suppliers } = useSuppliers()
   const [selected, setSelected] = useState(null)
   const [adding, setAdding] = useState(null)
   const [editing, setEditing] = useState(null)
   const [edited, setEdited] = useState({}) // id → product saved this visit
-  const { results: rawResults, usage, error, searching, enabled, maxed } = useProductSearch(query, category)
+  const { results: rawResults, usage, error, searching, enabled, maxed } = useProductSearch(query, category, supplierId)
   const results = rawResults.map((p) => edited[p.id] || p)
   const current = selected && (edited[selected.id] || selected)
 
@@ -96,7 +111,7 @@ export default function ProductSearch() {
     <div>
       <PageHeader
         title="Product Search"
-        subtitle="Pemko catalog · July 2026 list prices"
+        subtitle="Pemko catalog (July 2026 list) and supplier products"
         action={
           <Link
             to="/parts"
@@ -106,6 +121,14 @@ export default function ProductSearch() {
           </Link>
         }
       />
+      <div className="-mt-2 mb-2 flex gap-2 px-4">
+        <Button variant="secondary" className="flex-1" onClick={() => setProductForm({})}>
+          + New product
+        </Button>
+        <Button variant="secondary" onClick={() => setShowSuppliers(true)}>
+          Suppliers
+        </Button>
+      </div>
 
       <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 space-y-2 bg-slate-50 px-4 pb-3">
         <div className="relative">
@@ -122,19 +145,29 @@ export default function ProductSearch() {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        <select className={inputClass} value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Product type">
-          <option value="">All product types</option>
-          {CATEGORIES.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
+        <div className="grid grid-cols-2 gap-2">
+          <select className={inputClass} value={supplierId} onChange={(e) => setSupplierId(e.target.value)} aria-label="Supplier">
+            <option value="">All suppliers</option>
+            {(suppliers || []).map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+          <select className={inputClass} value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Product type">
+            <option value="">All product types</option>
+            {CATEGORIES.map((c) => (
+              <option key={c}>{c}</option>
+            ))}
+          </select>
+        </div>
       </div>
 
       <div className="px-4">
         <ErrorMessage error={error} />
         {!enabled && (
           <>
-            <EmptyState title="Search 5,336 Pemko products">Type a part number or keyword, or pick a product type.</EmptyState>
+            <EmptyState title="Search the Pemko catalog and supplier products">Type a part number or keyword, or pick a supplier or product type.</EmptyState>
             <PopularProducts onPick={setSelected} edited={edited} />
           </>
         )}
@@ -158,15 +191,27 @@ export default function ProductSearch() {
         )}
       </div>
 
-      {current && !adding && !editing && (
+      {current && !adding && !editing && !productForm && (
         <ProductDetail
           product={current}
           uses={usesOf(usage, current.id)}
           onClose={() => setSelected(null)}
           onAddToQuote={() => setAdding(current)}
           onEdit={() => setEditing(current)}
+          onEditProduct={() => setProductForm(current)}
         />
       )}
+      {productForm && (
+        <ProductForm
+          product={productForm}
+          onClose={() => setProductForm(null)}
+          onSaved={(saved) => {
+            setEdited((m) => ({ ...m, [saved.id]: saved }))
+            setSelected(saved)
+          }}
+        />
+      )}
+      {showSuppliers && <SuppliersSheet onClose={() => setShowSuppliers(false)} />}
       {editing && (
         <EditDescriptionSheet
           product={editing}

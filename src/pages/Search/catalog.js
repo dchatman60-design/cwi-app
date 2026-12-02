@@ -4,7 +4,56 @@ import { supabase } from '../../lib/supabase'
 import { must, useQuery } from '../../lib/useQuery'
 
 export const PRODUCT_COLUMNS =
-  'id, sku, description, original_description, category, uom, list_price, price_per_lf, coverage_notes, notes, series_name, application, fire_rating, install_type, material, available_finishes, available_sizes, companion_skus'
+  'id, sku, description, original_description, category, uom, list_price, price_per_lf, coverage_notes, notes, series_name, application, fire_rating, install_type, material, available_finishes, available_sizes, companion_skus, supplier_id, is_custom, supplier:supplier_id(id, name)'
+
+export const isPemko = (product) => !product?.supplier || product.supplier.name === 'Pemko'
+
+/** All suppliers, Pemko first. */
+export function useSuppliers() {
+  return useQuery('suppliers', async () => {
+    const rows = must(await supabase.from('suppliers').select('*').order('name'))
+    return rows.sort((a, b) => (a.name === 'Pemko' ? -1 : b.name === 'Pemko' ? 1 : a.name.localeCompare(b.name)))
+  })
+}
+
+export async function saveSupplier(supplier) {
+  const fields = {
+    name: supplier.name?.trim(),
+    contact_name: supplier.contact_name?.trim() || null,
+    phone: supplier.phone?.trim() || null,
+    email: supplier.email?.trim() || null,
+    website: supplier.website?.trim() || null,
+    notes: supplier.notes?.trim() || null,
+  }
+  if (!fields.name) throw new Error('Give the supplier a name.')
+  const q = supplier.id ? supabase.from('suppliers').update(fields).eq('id', supplier.id) : supabase.from('suppliers').insert(fields)
+  return must(await q.select().single())
+}
+
+/** Add or edit a product from a supplier other than Pemko. */
+export async function saveProduct(product, userId = null) {
+  const price = product.list_price === '' || product.list_price === null || product.list_price === undefined ? null : Number(product.list_price)
+  const fields = {
+    sku: product.sku?.trim(),
+    description: product.description?.trim() || null,
+    category: product.category || null,
+    uom: product.uom || 'ea',
+    list_price: price,
+    price_per_lf: product.uom === 'ft' ? price : null,
+    material: product.material?.trim() || null,
+    available_finishes: product.available_finishes?.trim() || null,
+    notes: product.notes?.trim() || null,
+    supplier_id: product.supplier_id,
+    is_custom: !!product.is_custom,
+  }
+  if (!fields.supplier_id) throw new Error('Pick a supplier.')
+  if (!fields.description) throw new Error('Add a description.')
+  if (!fields.sku) throw new Error('Add a part number.')
+  const q = product.id
+    ? supabase.from('pemko_products').update(fields).eq('id', product.id)
+    : supabase.from('pemko_products').insert({ ...fields, created_by: userId })
+  return must(await q.select(PRODUCT_COLUMNS).single())
+}
 
 export const CATEGORIES = [
   'Weatherstripping & Thresholds',
@@ -43,7 +92,7 @@ const cleanWord = (w) => w.replace(/[,()"'\\%*:]/g, '')
  * Real-time catalog search (debounced). Every word must match the SKU,
  * description, or category. Exact and prefix SKU matches sort first.
  */
-export function useProductSearch(query, category = '') {
+export function useProductSearch(query, category = '', supplierId = '') {
   const [debounced, setDebounced] = useState(query)
   useEffect(() => {
     const timer = setTimeout(() => setDebounced(query), 250)
@@ -51,13 +100,15 @@ export function useProductSearch(query, category = '') {
   }, [query])
 
   const words = debounced.trim().split(/\s+/).map(cleanWord).filter(Boolean)
-  const enabled = words.length > 0 || Boolean(category)
+  const enabled = words.length > 0 || Boolean(category) || Boolean(supplierId)
 
-  const result = useQuery(`products:${category}:${words.join(' ')}`, async () => {
+  const result = useQuery(`products:${category}:${supplierId}:${words.join(' ')}`, async () => {
     if (!enabled) return []
     const base = (limit) => {
-      const q = supabase.from('pemko_products').select(PRODUCT_COLUMNS).order('sku').limit(limit)
-      return category ? q.eq('category', category) : q
+      let q = supabase.from('pemko_products').select(PRODUCT_COLUMNS).order('sku').limit(limit)
+      if (category) q = q.eq('category', category)
+      if (supplierId) q = q.eq('supplier_id', supplierId)
+      return q
     }
 
     let broad = base(MAX_RESULTS)
