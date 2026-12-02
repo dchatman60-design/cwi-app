@@ -43,7 +43,8 @@ export function doorFeatures(opening, rows, lines) {
   const sweep = find(/sweep|door bottom|brush/)
   const bulb = find(/bulb/) || null
   const smoke = find(/smoke/) || null
-  const concealed = has(/concealed|rout/, scope) || /concealed/.test(sweep?.part?.name?.toLowerCase() || '')
+  const dado = has(/dado/, scope)
+  const concealed = dado || has(/concealed|rout/, scope) || /concealed/.test(sweep?.part?.name?.toLowerCase() || '')
 
   return {
     leaves: Math.max(1, doorsIn(opening) || 1),
@@ -59,7 +60,7 @@ export function doorFeatures(opening, rows, lines) {
           ? { label: has(/caulk/, scope) ? 'Existing threshold, caulked and sealed' : 'Threshold', brass: false, isNew: false }
           : null,
     sill: sill || has(/sill cover/, scope) ? { label: label(sill, 'Sill cover'), brass: brassy(sill) || has(/brass sill cover/, scope) } : null,
-    sweep: sweep || has(/sweep|brush seal/, scope) ? { label: label(sweep, concealed ? 'Concealed brush sweep' : 'Door sweep'), concealed } : null,
+    sweep: sweep || has(/sweep|brush seal/, scope) ? { label: label(sweep, concealed ? 'Concealed brush sweep' : 'Door sweep'), concealed, dado } : null,
     bulb: bulb || has(/bulb seal/, scope) ? { label: label(bulb, 'Bulb seal') } : null,
     smoke: smoke || has(/smoke seal/, scope) ? { label: label(smoke, 'Smoke seal') } : null,
   }
@@ -91,7 +92,7 @@ export default function WorkDiagram({ opening, rows, lines, measurements }) {
   add('smoke', f.smoke, SMOKE, 'Frame stops, head and jambs')
   add('threshold', f.threshold, f.threshold?.brass ? BRASS_DARK : MUTED, f.threshold?.isNew ? 'Full width at the floor' : 'At the floor')
   add('sill', f.sill, BRASS_DARK, 'Over the floor edge outside the threshold')
-  add('sweep', f.sweep, SWEEP, f.sweep?.concealed ? 'Set into a channel routed in the bottom of the door; hidden from view' : 'Bottom of the door')
+  add('sweep', f.sweep, SWEEP, f.sweep?.dado ? 'Set into a dado cut in the bottom of the door; hidden from view' : f.sweep?.concealed ? 'Set into a channel routed in the bottom of the door; hidden from view' : 'Bottom of the door')
   add('bulb', f.bulb, SEAL, 'Across the threshold')
   if (f.window && f.windowSeal) key.push({ id: 'window', n: key.length + 1, color: SEAL, label: 'Window weatherstripping', where: 'Around the operable window in the top half' })
   const num = (id) => key.find((k) => k.id === id)?.n
@@ -233,7 +234,7 @@ export default function WorkDiagram({ opening, rows, lines, measurements }) {
                 <line x1={doorL + 15} y1={doorBot - 6} x2={doorL - 40} y2={doorBot - 50} stroke={SWEEP} />
                 <Balloon x={doorL - 46} y={doorBot - 56} n={num('sweep')} color={SWEEP} />
                 {f.sweep.concealed && (
-                  <text x={doorL - 46} y={doorBot - 70} fontFamily={FONT} fontSize="10" fill={SWEEP} textAnchor="middle">hidden in door</text>
+                  <text x={doorL - 46} y={doorBot - 70} fontFamily={FONT} fontSize="10" fill={SWEEP} textAnchor="middle">{f.sweep.dado ? 'dado cut' : 'hidden in door'}</text>
                 )}
               </g>
             )}

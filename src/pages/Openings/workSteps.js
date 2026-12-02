@@ -95,10 +95,10 @@ export function buildWorkSteps(opening, items = [], parts = []) {
 
   const sweep = find(/sweep|door bottom|brush/)
   if (sweep || any(/sweep|door bottom|brush seal/)) {
-    const concealed = /concealed|rout/.test(`${sweep?.text || ''} ${scope}`)
+    const concealed = /concealed|rout|dado/.test(`${sweep?.text || ''} ${scope}`)
     steps.push(
       concealed
-        ? `Rout a concealed channel into the bottom of ${door} and install a brush sweep, set to clear the floor and threshold, so nothing shows on the door bottom and no light shows beneath it.`
+        ? `Cut a dado (a concealed channel routed into the bottom of ${door}) and install a brush sweep in it, set to clear the floor and threshold, so nothing shows on the door bottom and no light shows beneath it.`
         : `Furnish and install ${withF(finishOf(sweep), 'door sweep')}${many ? 's' : ''} at the bottom of ${door}, adjusted to seal against the threshold without dragging.`,
     )
   }
