@@ -76,7 +76,7 @@ export function buildWorkSteps(opening, items = [], parts = []) {
       `Remove the existing threshold and furnish and install a new ${brass ? 'solid brass ' : ''}${water ? 'water return ' : ''}threshold${f}, set in sealant and fastened to the floor${water ? ', with a lip that turns water back outside' : ''}.`,
     )
   } else if (insert) {
-    steps.push(`Furnish and install new threshold inserts so the bottom of ${door} seals tight against the threshold.`)
+    steps.push(`Furnish and install new door sweep inserts (threshold inserts) at the bottom of ${door}, so ${many ? 'each door seals' : 'the door seals'} tight against the threshold.`)
   } else if (any(/threshold/) && !any(/bulb/)) {
     steps.push(`Furnish and install ${withF(finish, 'threshold')}, set in sealant and fastened to the floor.`)
   }
