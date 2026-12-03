@@ -10,6 +10,8 @@ import SignedImage from '../../components/SignedImage'
 import { PART_BUCKET, partForItem, useParts } from '../../lib/parts'
 import { isService, linesSubtotal, quoteTotals } from './quotes'
 import WorkDiagram from './WorkDiagram'
+import { supabase } from '../../lib/supabase'
+import { toast } from '../../lib/toast'
 
 // Finish words pulled out of a catalog description into their own column
 const FINISH_RE =
@@ -80,7 +82,7 @@ function Toggle({ checked, onChange, label, hint }) {
 }
 
 /** Materials / labor / total for one door (per door too, for pairs and bi-folds). */
-function PriceBox({ p, n }) {
+function PriceBox({ p, n, combined }) {
   if (!p || !p.total) return <div className="font-bold">Included</div>
   const row = (label, v, strong) => (
     <div className={`flex justify-between gap-4 tabular-nums ${strong ? 'font-bold' : 'text-slate-700'}`}>
@@ -90,9 +92,11 @@ function PriceBox({ p, n }) {
   )
   return (
     <div className="w-52 text-sm">
-      {row('Materials', p.materials)}
-      {row('Labor', p.labor)}
-      <div className="mt-0.5 border-t border-slate-300 pt-0.5">{row(n > 1 ? `Total (${n} doors)` : 'Total', p.total, true)}</div>
+      {!combined && row('Materials', p.materials)}
+      {!combined && row('Labor', p.labor)}
+      <div className={combined ? '' : 'mt-0.5 border-t border-slate-300 pt-0.5'}>
+        {row(combined ? (n > 1 ? `Price (${n} doors)` : 'Price, materials & labor') : n > 1 ? `Total (${n} doors)` : 'Total', p.total, true)}
+      </div>
       {n > 1 && <div className="text-right text-xs text-slate-600 tabular-nums">{currency(p.total / n)} per door</div>}
     </div>
   )
@@ -122,6 +126,16 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
   const general = sections.find((s) => !s.opening)
   const counts = countOpenings(worked.map((s) => s.opening))
   const [showPrices, setShowPrices] = useState(true)
+  // Saved with the quote: one price per opening instead of Materials + Labor
+  const [combined, setCombined] = useState(Boolean(quote.cutsheet_combined))
+  async function saveCombined(on) {
+    setCombined(on)
+    const { error } = await supabase.from('quotes').update({ cutsheet_combined: on }).eq('id', quote.id)
+    if (error) {
+      setCombined(!on)
+      toast(error.message, 'error')
+    }
+  }
   const [showDiagrams, setShowDiagrams] = useState(true)
   const [showParts, setShowParts] = useState(true)
   const { data: partsData } = useParts()
@@ -189,7 +203,7 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
               </div>
             )}
           </div>
-          {showPrices && pricesComplete && <PriceBox p={prices.get(sec.key)} n={n} />}
+          {showPrices && pricesComplete && <PriceBox p={prices.get(sec.key)} n={n} combined={combined} />}
         </div>
         <Measurements list={sec.measurements} />
         {o && showDiagrams && <WorkDiagram opening={o} rows={rows} lines={lines} measurements={sec.measurements} />}
@@ -255,6 +269,16 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
           label="Show price per door"
           hint="Materials and labor for each door, with the door total. They add up to Total Job."
         />
+        {showPrices && (
+          <div className="pl-8">
+            <Toggle
+              checked={combined}
+              onChange={saveCombined}
+              label="Combine materials and labor"
+              hint="One price per opening instead of separate Materials and Labor lines. Saved with this quote."
+            />
+          </div>
+        )}
         <Toggle
           checked={showDiagrams}
           onChange={setShowDiagrams}
@@ -376,7 +400,7 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
       )}
 
       <div className="mt-6 border-t-2 border-slate-900 pt-3 print:mt-4">
-        {showPrices && pricesComplete && (
+        {showPrices && pricesComplete && !combined && (
           <div className="mb-1 max-w-xs text-sm">
             <div className="flex justify-between tabular-nums">
               <span>Materials</span>
