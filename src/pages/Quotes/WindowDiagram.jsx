@@ -176,7 +176,7 @@ export default function WindowDiagram({ opening, lines }) {
                 <line x1={SX + 97} y1="100" x2={SX + 190} y2="120" stroke={GLUE} />
                 <Balloon x={SX + 198} y={122} n={num('glue')} color={GLUE} />
                 <text x={SX + 212} y="126" fontFamily={FONT} fontSize="10" fill={GLUE}>
-                  adhesive bead in slot
+                  adhesive
                 </text>
               </g>
             )}
@@ -185,7 +185,7 @@ export default function WindowDiagram({ opening, lines }) {
               <Balloon x={SX + 198} y={62} n={num('ws')} color={SEAL} />
             ) : (
               <text x={SX + 194} y="64" fontFamily={FONT} fontSize="10" fill={MUTED}>
-                original weatherstrip, kept
+                original, kept
               </text>
             )}
           </g>
