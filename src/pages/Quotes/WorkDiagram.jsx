@@ -38,7 +38,8 @@ export function doorFeatures(opening, rows, lines) {
       : fallback
   const brassy = (row) => /brass|bronze/i.test(`${row?.material || ''} ${row?.finish || ''} ${row?.part?.material || ''}`)
 
-  const seal = find(/weatherstrip|door seal|q-lon/)
+  const interlockRow = find(/interlock(ing)? (metal )?weatherstrip|interlocking door seal, brass/)
+  const seal = rows.find((r, i) => r !== interlockRow && /weatherstrip|door seal|q-lon/.test(rowText[i]))
   const threshold = rows.find((r, i) => /threshold(?! insert)/.test(rowText[i]) && !/sweep|brush/.test(rowText[i]))
   const insert = find(/threshold insert/)
   const sill = find(/sill cover/)
@@ -53,12 +54,13 @@ export function doorFeatures(opening, rows, lines) {
     dutch: /dutch/i.test(opening.opening_name || ''),
     window: has(/window/, scope),
     windowSeal: has(/weatherstrip the operable window|window in the upper half/, scope),
-    seal: seal || has(/weatherstrip/, scope) ? { label: label(seal, 'Weatherstripping') } : null,
+    interlock: interlockRow ? { label: label(interlockRow, 'Interlocking weatherstrip') } : null,
+    seal: seal || (!interlockRow && has(/weatherstrip/, scope)) ? { label: label(seal, 'Weatherstripping') } : null,
     threshold: threshold
       ? { label: label(threshold, 'Threshold'), brass: brassy(threshold) || has(/brass threshold/, scope), isNew: true }
       : insert
         ? { label: label(insert, 'Threshold insert'), brass: false, isNew: true, insert: true }
-        : has(/threshold/, scope)
+        : has(/threshold/, scope.replace(/[^.]*(clear the floor and threshold|against the threshold)[^.]*\./g, ''))
           ? { label: has(/caulk/, scope) ? 'Existing threshold, caulked and sealed' : 'Threshold', brass: false, isNew: false }
           : null,
     sill: sill || has(/sill cover/, scope) ? { label: label(sill, 'Sill cover'), brass: brassy(sill) || has(/brass sill cover/, scope) } : null,
@@ -85,12 +87,13 @@ const Balloon = ({ x, y, n, color }) => (
 /** Front view + door-bottom section, with a numbered key. */
 export default function WorkDiagram({ opening, rows, lines, measurements }) {
   const f = doorFeatures(opening, rows, lines)
-  if (!f.seal && !f.threshold && !f.sill && !f.sweep && !f.bulb && !f.smoke) return null
+  if (!f.seal && !f.interlock && !f.threshold && !f.sill && !f.sweep && !f.bulb && !f.smoke) return null
 
   // Numbered key, in install order
   const key = []
   const add = (id, feat, color, where) => feat && key.push({ id, n: key.length + 1, color, label: feat.label, where })
-  add('seal', f.seal, SEAL, f.dutch ? 'Head, both jambs and between the top and bottom halves' : 'Head and both jambs')
+  add('interlock', f.interlock, BRASS_DARK, 'Head and both jambs; strips on the door and frame engage when closed')
+  add('seal', f.seal, SEAL, f.interlock ? (f.dutch ? 'Between the top and bottom halves' : 'Head and both jambs') : f.dutch ? 'Head, both jambs and between the top and bottom halves' : 'Head and both jambs')
   add('smoke', f.smoke, SMOKE, 'Frame stops, head and jambs')
   add('threshold', f.threshold, f.threshold?.brass ? BRASS_DARK : MUTED, f.threshold?.isNew ? 'Full width at the floor' : 'At the floor')
   add('sill', f.sill, BRASS_DARK, 'Over the floor edge outside the threshold')
@@ -158,6 +161,9 @@ export default function WorkDiagram({ opening, rows, lines, measurements }) {
             {f.leaves > 1 && <line x1={FX + FW / 2} y1={leafTop} x2={FX + FW / 2} y2={leafBottom} stroke={SEAL} strokeWidth="3" />}
           </>
         )}
+        {f.interlock && (
+          <polyline points={`${FX + 6},${floor - 2} ${FX + 6},${FY + 6} ${FX + FW - 6},${FY + 6} ${FX + FW - 6},${floor - 2}`} fill="none" stroke={BRASS} strokeWidth="3" />
+        )}
         {f.smoke && (
           <polyline points={`${FX + 8},${floor - 2} ${FX + 8},${FY + 8} ${FX + FW - 8},${FY + 8} ${FX + FW - 8},${floor - 2}`} fill="none" stroke={SMOKE} strokeWidth="2" strokeDasharray="2 3" />
         )}
@@ -168,6 +174,7 @@ export default function WorkDiagram({ opening, rows, lines, measurements }) {
         <line x1="10" y1={floor + 8} x2={FX + FW + 30} y2={floor + 8} stroke={INK} strokeWidth="1" />
         {/* balloons */}
         {num('seal') && <Balloon x={FX + FW + 14} y={FY + 60} n={num('seal')} color={SEAL} />}
+        {num('interlock') && <Balloon x={FX + FW + 14} y={FY + 130} n={num('interlock')} color={BRASS_DARK} />}
         {num('smoke') && <Balloon x={FX + FW + 14} y={FY + 100} n={num('smoke')} color={SMOKE} />}
         {num('threshold') && <Balloon x={FX + FW + 14} y={floor - 10} n={num('threshold')} color={f.threshold.brass ? BRASS_DARK : MUTED} />}
         {num('sill') && <Balloon x={FX - 16} y={floor - 14} n={num('sill')} color={BRASS_DARK} />}
