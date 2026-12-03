@@ -47,7 +47,8 @@ export function doorFeatures(opening, rows, lines) {
   const bulb = find(/bulb/) || null
   const smoke = find(/smoke/) || null
   const dado = has(/dado/, scope)
-  const concealed = dado || has(/concealed|rout/, scope) || /concealed/.test(sweep?.part?.name?.toLowerCase() || '')
+  // Concealed only when the work calls for it (a fire-rated door may get a surface sweep)
+  const concealed = dado || has(/concealed|rout/, scope)
 
   return {
     leaves: Math.max(1, doorsIn(opening) || 1),
