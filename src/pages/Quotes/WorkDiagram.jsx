@@ -7,6 +7,7 @@
 import { formatMeasurement } from '../../lib/format'
 import { hasValue } from '../Drawing/measurementParts'
 import { doorsIn } from '../Openings/openings'
+import WindowDiagram from './WindowDiagram'
 
 const INK = '#0f172a'
 const MUTED = '#64748b'
@@ -54,6 +55,8 @@ export function doorFeatures(opening, rows, lines) {
     leaves: Math.max(1, doorsIn(opening) || 1),
     dutch: /dutch/i.test(opening.opening_name || ''),
     outswing: /outswing|swings? out|opens out/i.test(`${opening.opening_name || ''} ${opening.notes || ''} ${scope}`),
+    inswing: /inswing|swings? in\b|opens in\b/i.test(`${opening.opening_name || ''} ${opening.notes || ''} ${scope}`),
+    cornerPads: has(/corner pad/, scope),
     window: has(/window/, scope),
     windowSeal: has(/weatherstrip the operable window|window in the upper half/, scope),
     interlock: interlockRow ? { label: label(interlockRow, 'Interlocking weatherstrip') } : null,
@@ -66,7 +69,7 @@ export function doorFeatures(opening, rows, lines) {
           ? { label: has(/caulk/, scope) ? 'Existing threshold, caulked and sealed' : 'Threshold', brass: false, isNew: false }
           : null,
     sill: sill || has(/sill cover/, scope) ? { label: label(sill, 'Sill cover'), brass: brassy(sill) || has(/brass sill cover/, scope) } : null,
-    sweep: sweep || has(/sweep|brush seal/, scope) ? { label: label(sweep, concealed ? 'Concealed brush sweep' : 'Door sweep'), concealed, dado } : null,
+    sweep: sweep || has(/sweep|brush seal|door bottom|bottom weatherstrip/, scope) ? { label: label(sweep, concealed ? 'Concealed brush sweep' : 'Door sweep'), concealed, dado } : null,
     bulb: bulb || has(/bulb seal/, scope) ? { label: label(bulb, 'Bulb seal') } : null,
     smoke: smoke || has(/smoke seal/, scope) ? { label: label(smoke, 'Smoke seal') } : null,
   }
@@ -88,8 +91,9 @@ const Balloon = ({ x, y, n, color }) => (
 
 /** Front view + door-bottom section, with a numbered key. */
 export default function WorkDiagram({ opening, rows, lines, measurements }) {
+  if (opening.opening_type === 'window') return <WindowDiagram opening={opening} lines={lines} />
   const f = doorFeatures(opening, rows, lines)
-  if (!f.seal && !f.interlock && !f.threshold && !f.sill && !f.sweep && !f.bulb && !f.smoke) return null
+  if (!f.seal && !f.interlock && !f.threshold && !f.sill && !f.sweep && !f.bulb && !f.smoke && !f.cornerPads) return null
 
   // Numbered key, in install order
   const key = []
@@ -101,6 +105,7 @@ export default function WorkDiagram({ opening, rows, lines, measurements }) {
   add('sill', f.sill, BRASS_DARK, 'Over the floor edge outside the threshold')
   add('sweep', f.sweep, SWEEP, f.sweep?.dado ? 'Set into a dado cut in the bottom of the door; hidden from view' : f.sweep?.concealed ? 'Set into a channel routed in the bottom of the door; hidden from view' : 'Bottom of the door')
   add('bulb', f.bulb, SEAL, 'Across the threshold')
+  add('pads', f.cornerPads ? { label: 'Corner pads' } : null, SMOKE, 'Top and bottom corners of each panel, where the panels meet the frame')
   if (f.window && f.windowSeal) key.push({ id: 'window', n: key.length + 1, color: SEAL, label: 'Window weatherstripping', where: 'Around the operable window in the top half' })
   const num = (id) => key.find((k) => k.id === id)?.n
 
@@ -133,7 +138,7 @@ export default function WorkDiagram({ opening, rows, lines, measurements }) {
       <svg viewBox="0 0 640 300" className="w-full max-w-2xl rounded-md bg-white ring-1 ring-slate-200" role="img" aria-label={`Work diagram for ${opening.opening_name}`}>
         {/* ---------------- FRONT VIEW ---------------- */}
         <text x={FX} y="18" fontFamily={FONT} fontSize="11" fontWeight="700" fill={INK}>
-          FRONT VIEW (FROM OUTSIDE){f.outswing ? ' · OUTSWING' : ''}
+          FRONT VIEW (FROM OUTSIDE){f.outswing ? ' · OUTSWING' : f.inswing ? ' · INSWING' : ''}
         </text>
         {/* frame */}
         <rect x={FX} y={FY} width={FW} height={FH} fill="#f8fafc" stroke={INK} strokeWidth="2" />
@@ -146,6 +151,10 @@ export default function WorkDiagram({ opening, rows, lines, measurements }) {
             {/* knob */}
             <circle cx={f.leaves > 1 ? (i % 2 ? x + 8 : x + leafW - 8) : x + leafW - 12} cy={midY + 6} r="3.5" fill={BRONZE} />
             {f.dutch && <line x1={x} y1={midY} x2={x + leafW} y2={midY} stroke={INK} strokeWidth="1.5" />}
+            {f.cornerPads &&
+              [[x, leafTop], [x + leafW - 7, leafTop], [x, leafBottom - 7], [x + leafW - 7, leafBottom - 7]].map(([px, py], j) => (
+                <rect key={j} x={px} y={py} width="7" height="7" fill={SMOKE} />
+              ))}
             {f.window && (
               <rect x={x + 16} y={leafTop + 18} width={leafW - 32} height={midY - leafTop - 36} fill={GLASS} stroke={f.windowSeal ? SEAL : MUTED} strokeWidth={f.windowSeal ? 3 : 1} />
             )}
@@ -183,6 +192,7 @@ export default function WorkDiagram({ opening, rows, lines, measurements }) {
         {num('threshold') && <Balloon x={FX + FW + 14} y={floor - 10} n={num('threshold')} color={f.threshold.brass ? BRASS_DARK : MUTED} />}
         {num('sill') && <Balloon x={FX - 16} y={floor - 14} n={num('sill')} color={BRASS_DARK} />}
         {num('sweep') && <Balloon x={FX + FW / 2} y={leafBottom - 22} n={num('sweep')} color={SWEEP} />}
+        {num('pads') && <Balloon x={FX + FW + 14} y={FY + 18} n={num('pads')} color={SMOKE} />}
         {num('bulb') && <Balloon x={FX + FW / 2 + 26} y={leafBottom - 22} n={num('bulb')} color={SEAL} />}
         {num('window') && <Balloon x={leaves[0] + leafW / 2} y={leafTop + 40} n={num('window')} color={SEAL} />}
         {/* sizes */}
