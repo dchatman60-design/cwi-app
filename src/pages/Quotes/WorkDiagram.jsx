@@ -25,7 +25,9 @@ const has = (re, ...texts) => texts.some((t) => re.test(t))
 
 /** What work this door gets, read from its material rows and scope lines. */
 export function doorFeatures(opening, rows, lines) {
-  const rowText = rows.map((r) => `${r.material || ''} ${r.part?.name || ''} ${r.part?.category || ''}`.toLowerCase())
+  const rowText = rows.map((r) =>
+    `${r.material || ''} ${r.part?.name || ''} ${r.part?.category || ''}`.toLowerCase().replace(/threshold insert/g, /^q10[23]/i.test(r.sku || '') ? 'kerf-in weatherstrip' : 'threshold insert'),
+  )
   const scope = lines.join(' \n ').toLowerCase()
   const find = (re) => rows.find((r, i) => re.test(rowText[i]))
   const label = (row, fallback) =>

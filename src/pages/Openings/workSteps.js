@@ -25,7 +25,9 @@ export function buildWorkSteps(opening, items = [], parts = []) {
 
   const lines = items.map((i) => {
     const part = partForItem(i, parts)
-    return { item: i, part, text: lower(`${i.description} ${part?.name || ''} ${part?.category || ''}`) }
+    // Pemko Q102/Q103 are Q-Lon kerf-in weatherstrip, though the catalog calls them threshold inserts
+    const desc = /^q10[23]/i.test(i.sku || '') ? String(i.description || '').replace(/threshold insert/i, 'Q-Lon kerf-in weatherstrip') : i.description
+    return { item: i, part, text: lower(`${desc} ${part?.name || ''} ${part?.category || ''}`) }
   })
   const find = (re) => lines.find((l) => re.test(l.text))
   const any = (re) => re.test(scope) || lines.some((l) => re.test(l.text))
@@ -40,7 +42,7 @@ export function buildWorkSteps(opening, items = [], parts = []) {
     )
   }
 
-  const interlock = find(/interlocking metal|interlock(ing)? weatherstrip/) || (/interlocking weatherstrip/.test(scope) ? {} : null)
+  const interlock = find(/interlocking metal|interlock(ing)? weatherstrip|interlocking door seal, brass/) || (/interlocking weatherstrip/.test(scope) ? {} : null)
   const seal = find(/weatherstrip|door seal|q-lon/)
   if (interlock) {
     steps.push(
@@ -49,8 +51,9 @@ export function buildWorkSteps(opening, items = [], parts = []) {
   } else if (seal || any(/weatherstrip/)) {
     const where = ['the head and both jambs', many && 'the meeting stiles', dutch && 'between the top and bottom halves'].filter(Boolean)
     const list = where.length > 1 ? `${where.slice(0, -1).join(', ')} and ${where.at(-1)}` : where[0]
+    const qlon = /q-lon|kerf-in/.test(seal?.text || '')
     steps.push(
-      `Remove the worn weatherstripping and furnish and install new ${withF(finishOf(seal), 'weatherstripping')} at ${list}, to the same standard as the home's other exterior doors.`,
+      `Remove the worn weatherstripping and furnish and install new ${withF(finishOf(seal), qlon ? 'Q-Lon kerf-in weatherstripping' : 'weatherstripping')} at ${list}, to the same standard as the home's other exterior doors.`,
     )
   }
 
@@ -76,7 +79,7 @@ export function buildWorkSteps(opening, items = [], parts = []) {
       `Remove the existing threshold and furnish and install a new ${brass ? 'solid brass ' : ''}${water ? 'water return ' : ''}threshold${f}, set in sealant and fastened to the floor${water ? ', with a lip that turns water back outside' : ''}.`,
     )
   } else if (insert) {
-    steps.push(`Furnish and install new door sweep inserts (threshold inserts) at the bottom of ${door}, so ${many ? 'each door seals' : 'the door seals'} tight against the threshold.`)
+    steps.push(`Furnish and install new threshold inserts so the bottom of ${door} seals tight against the threshold.`)
   } else if (any(/threshold/) && !any(/bulb/)) {
     steps.push(`Furnish and install ${withF(finish, 'threshold')}, set in sealant and fastened to the floor.`)
   }

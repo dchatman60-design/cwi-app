@@ -23,7 +23,7 @@ export default function PartPhoto({ item, className = 'size-12', eager = false, 
 }
 
 /** Photos of the library parts among `items`, once each, with their plain names. */
-export function PartPhotoStrip({ items, eager = false, size = 'h-24 w-20', caption = true }) {
+export function PartPhotoStrip({ items, eager = false, size = 'h-36 w-52', caption = true }) {
   const { data: parts } = useParts()
   const seen = new Map()
   for (const it of items || []) {
@@ -35,9 +35,9 @@ export function PartPhotoStrip({ items, eager = false, size = 'h-24 w-20', capti
   return (
     <div className="mt-2 flex flex-wrap gap-2">
       {[...seen.values()].map(({ part, img }) => (
-        <figure key={part.id} className="w-20">
+        <figure key={part.id} className="w-52">
           <SignedImage eager={eager} bucket={PART_BUCKET} path={img.storage_path} alt={part.name} className={`rounded-md object-cover ring-1 ring-slate-200 ${size}`} />
-          {caption && <figcaption className="mt-0.5 text-[10px] leading-tight text-slate-600">{part.name.charAt(0).toUpperCase() + part.name.slice(1)}</figcaption>}
+          {caption && <figcaption className="mt-0.5 text-xs leading-tight text-slate-600">{part.name.charAt(0).toUpperCase() + part.name.slice(1)}</figcaption>}
         </figure>
       ))}
     </div>

@@ -19,6 +19,8 @@ const FINISH_RE =
 export function describeMaterial(item) {
   if (!hasRealDescription(item)) return { material: null, finish: '' }
   const text = String(item.description)
+    // Pemko Q102/Q103 are Q-Lon kerf-in weatherstrip; the catalog calls them threshold inserts
+    .replace(/threshold insert/i, /^q10[23]/i.test(item.sku || '') ? 'Q-Lon kerf-in weatherstrip' : '$&')
     .replace(/\bpemko\b/gi, '')
     .replace(/\((?:for\s+)?[\w\s,./-]*\d[\w\s,./-]*\)/gi, '') // "(For 2173, 2113…)" model references
     .replace(item.sku ? new RegExp(`\\b${item.sku.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'gi') : /$^/, '')
@@ -193,9 +195,9 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
         {partPhotos.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-2">
             {partPhotos.map((r) => (
-              <figure key={r.part.id} className="w-28">
-                <SignedImage eager bucket={PART_BUCKET} path={r.part.photos[0].storage_path} alt={r.material} className="h-32 w-28 rounded-md object-cover ring-1 ring-slate-200" />
-                <figcaption className="mt-0.5 text-[11px] leading-tight text-slate-700">{r.material}</figcaption>
+              <figure key={r.part.id} className="w-56">
+                <SignedImage eager bucket={PART_BUCKET} path={r.part.photos[0].storage_path} alt={r.material} className="h-40 w-56 rounded-md object-cover ring-1 ring-slate-200" />
+                <figcaption className="mt-0.5 text-xs leading-tight text-slate-700">{r.material}</figcaption>
               </figure>
             ))}
           </div>
@@ -355,8 +357,8 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
                   {imgs.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-2">
                       {imgs.map((img) => (
-                        <figure key={img.id} className="w-40">
-                          <SignedImage eager bucket={PART_BUCKET} path={img.storage_path} alt={part.name} className="h-48 w-40 rounded-md object-cover ring-1 ring-slate-200" />
+                        <figure key={img.id} className="w-72">
+                          <SignedImage eager bucket={PART_BUCKET} path={img.storage_path} alt={part.name} className="h-48 w-72 rounded-md object-cover ring-1 ring-slate-200" />
                           {img.kind === 'diagram' && <figcaption className="text-xs text-slate-500">Spec drawing</figcaption>}
                         </figure>
                       ))}
