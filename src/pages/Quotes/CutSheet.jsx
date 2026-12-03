@@ -95,7 +95,7 @@ function PriceBox({ p, n, combined }) {
       {!combined && row('Materials', p.materials)}
       {!combined && row('Labor', p.labor)}
       <div className={combined ? '' : 'mt-0.5 border-t border-slate-300 pt-0.5'}>
-        {row(combined ? (n > 1 ? `Price (${n} doors)` : 'Price, materials & labor') : n > 1 ? `Total (${n} doors)` : 'Total', p.total, true)}
+        {row(combined ? (n > 1 ? `Price (${n} doors)` : 'Price') : n > 1 ? `Total (${n} doors)` : 'Total', p.total, true)}
       </div>
       {n > 1 && <div className="text-right text-xs text-slate-600 tabular-nums">{currency(p.total / n)} per door</div>}
     </div>
@@ -415,7 +415,7 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
         <div className="text-lg font-bold">Total Job: {currency(totals.total)}</div>
         <p className="mt-1 text-sm text-slate-600">
           {showPrices && pricesComplete
-            ? 'Door totals include materials and labor; together they make up the Total Job.'
+            ? `${combined ? 'Each price' : 'Door totals'} include${combined ? 's' : ''} materials and labor; together they make up the Total Job.`
             : 'Materials, installation and labor are included in the Total Job.'}{' '}
           Quantities are field measured and may be adjusted on site to fit.
         </p>
