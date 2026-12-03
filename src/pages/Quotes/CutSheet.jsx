@@ -171,7 +171,8 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
   const block = (sec) => {
     const o = sec.opening
     const rows = materialRows(sec.items, parts)
-    const services = sec.items.filter((i) => isService(i) && !partForItem(i, parts)).map((i) => i.description)
+    // Plain "Labor" lines are pricing, not a work step
+    const services = sec.items.filter((i) => isService(i) && !partForItem(i, parts) && !/^\s*labor\s*$/i.test(i.description || '')).map((i) => i.description)
     const partPhotos = showParts ? rows.filter((r) => r.part?.photos[0]) : []
     const lines = o && !quote.items_only ? scopeLines(o) : []
     const n = o ? doorsIn(o) : 0
