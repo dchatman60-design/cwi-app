@@ -53,6 +53,7 @@ export function doorFeatures(opening, rows, lines) {
   return {
     leaves: Math.max(1, doorsIn(opening) || 1),
     dutch: /dutch/i.test(opening.opening_name || ''),
+    outswing: /outswing|swings? out|opens out/i.test(`${opening.opening_name || ''} ${opening.notes || ''} ${scope}`),
     window: has(/window/, scope),
     windowSeal: has(/weatherstrip the operable window|window in the upper half/, scope),
     interlock: interlockRow ? { label: label(interlockRow, 'Interlocking weatherstrip') } : null,
@@ -131,7 +132,9 @@ export default function WorkDiagram({ opening, rows, lines, measurements }) {
     <figure className="mt-2 break-inside-avoid">
       <svg viewBox="0 0 640 300" className="w-full max-w-2xl rounded-md bg-white ring-1 ring-slate-200" role="img" aria-label={`Work diagram for ${opening.opening_name}`}>
         {/* ---------------- FRONT VIEW ---------------- */}
-        <text x={FX} y="18" fontFamily={FONT} fontSize="11" fontWeight="700" fill={INK}>FRONT VIEW (FROM OUTSIDE)</text>
+        <text x={FX} y="18" fontFamily={FONT} fontSize="11" fontWeight="700" fill={INK}>
+          FRONT VIEW (FROM OUTSIDE){f.outswing ? ' · OUTSWING' : ''}
+        </text>
         {/* frame */}
         <rect x={FX} y={FY} width={FW} height={FH} fill="#f8fafc" stroke={INK} strokeWidth="2" />
         {leaves.map((x, i) => (
