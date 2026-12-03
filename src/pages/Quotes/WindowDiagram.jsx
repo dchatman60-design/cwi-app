@@ -81,13 +81,16 @@ export default function WindowDiagram({ opening, lines }) {
   const wsOn = (i) => f.newWs && (f.newWsWhere === 'all' || (f.newWsWhere === 'right' ? i === f.sashes - 1 : i === 0))
 
   // Section (slot cross-section)
-  const SX = FX + FW + 80
+  const SX = Math.max(FX + FW + 80, 330)
 
   return (
     <figure className="mt-2 break-inside-avoid">
       <svg viewBox="0 0 640 300" className="w-full max-w-2xl rounded-md bg-white ring-1 ring-slate-200" role="img" aria-label={`Work diagram for ${opening.opening_name}`}>
-        <text x={FX} y="18" fontFamily={FONT} fontSize="11" fontWeight="700" fill={INK}>
-          FRONT VIEW (FROM INSIDE){f.screen ? ' · WITH SCREEN' : f.noScreen ? ' · NO SCREEN' : ''}
+        <text x={FX} y="14" fontFamily={FONT} fontSize="11" fontWeight="700" fill={INK}>
+          FRONT VIEW
+        </text>
+        <text x={FX} y="27" fontFamily={FONT} fontSize="10" fill={MUTED}>
+          From inside{f.screen ? ' · with pull-down screen' : f.noScreen ? ' · no screen' : ''}
         </text>
         {/* frame */}
         <rect x={FX} y={FY} width={FW} height={FH} fill="#f8fafc" stroke={FRAME} strokeWidth="4" rx={f.arched ? 0 : 2} />
@@ -135,8 +138,11 @@ export default function WindowDiagram({ opening, lines }) {
         {/* Cross-section of the slot */}
         {(f.adhesive || f.newWs) && (
           <g>
-            <text x={SX} y="18" fontFamily={FONT} fontSize="11" fontWeight="700" fill={INK}>
-              {f.screen ? 'SCREEN FRAME SLOT (CROSS-SECTION)' : 'WEATHERSTRIP SLOT (CROSS-SECTION)'}
+            <text x={SX} y="14" fontFamily={FONT} fontSize="11" fontWeight="700" fill={INK}>
+              {f.screen ? 'SCREEN FRAME SLOT' : 'WEATHERSTRIP SLOT'}
+            </text>
+            <text x={SX} y="27" fontFamily={FONT} fontSize="10" fill={MUTED}>
+              Cross-section
             </text>
             {/* frame profile with kerf slot */}
             <path d={`M ${SX + 20} 60 h 140 v 140 h -140 z`} fill="#e7e1d8" stroke={FRAME} strokeWidth="2" />
