@@ -10,8 +10,9 @@ const LINE = '#cbd5e1'
 const SEAL = '#2563eb'
 const GLUE = '#ea580c'
 const BRUSH = '#7c3aed'
-const FRAME = '#5b4636'
-const GLASS = '#e0f2fe'
+const FRAME = '#7a6a58' // warm taupe-bronze frames, as in the photos
+const REVEAL = '#f3efe8' // deep white plaster return around each window
+const GLASS = '#eaf3f8'
 const FONT = 'Helvetica, Arial, sans-serif'
 
 export function windowFeatures(opening, lines) {
@@ -25,6 +26,7 @@ export function windowFeatures(opening, lines) {
   return {
     sashes: /double|pair|french|\(2\)|\(4\)|windows/.test(name) ? 2 : 1,
     arched: /arch/.test(name),
+    rows: /bath|water closet|laundry|shower|kitchen|pantry/.test(name) ? 2 : 4,
     screen,
     noScreen,
     adhesive: /adhesive/.test(scope),
@@ -69,10 +71,10 @@ export default function WindowDiagram({ opening, lines }) {
   const num = (id) => key.find((k) => k.id === id)?.n
 
   // Front view
-  const FX = 30
-  const FY = 34
+  const FX = 42
+  const FY = 46
   const FW = f.sashes > 1 ? 220 : 150
-  const FH = 230
+  const FH = 220
   const gap = 6
   const sashW = (FW - 16 - gap * (f.sashes - 1)) / f.sashes
   const sashes = Array.from({ length: f.sashes }, (_, i) => FX + 8 + i * (sashW + gap))
@@ -92,27 +94,37 @@ export default function WindowDiagram({ opening, lines }) {
         <text x={FX} y="27" fontFamily={FONT} fontSize="10" fill={MUTED}>
           From inside{f.screen ? ' · with pull-down screen' : f.noScreen ? ' · no screen' : ''}
         </text>
-        {/* frame */}
-        <rect x={FX} y={FY} width={FW} height={FH} fill="#f8fafc" stroke={FRAME} strokeWidth="4" rx={f.arched ? 0 : 2} />
-        {sashes.map((x, i) => (
-          <g key={i}>
-            <rect x={x} y={top} width={sashW} height={bottom - top} fill={GLASS} stroke={FRAME} strokeWidth="3" />
-            {/* divided lites */}
-            <line x1={x + sashW / 2} y1={top} x2={x + sashW / 2} y2={bottom} stroke={FRAME} strokeWidth="1.5" />
-            {[1, 2].map((r) => (
-              <line key={r} x1={x} y1={top + ((bottom - top) * r) / 3} x2={x + sashW} y2={top + ((bottom - top) * r) / 3} stroke={FRAME} strokeWidth="1.5" />
-            ))}
-            {/* casement handle */}
-            <rect x={f.sashes > 1 ? (i === 0 ? x + sashW - 7 : x + 3) : x + sashW - 7} y={(top + bottom) / 2 - 8} width="4" height="16" fill={FRAME} />
-            {wsOn(i) && <rect x={x - 3} y={top - 3} width={sashW + 6} height={bottom - top + 6} fill="none" stroke={SEAL} strokeWidth="3" />}
-          </g>
-        ))}
+        {/* plaster reveal, then the frame */}
+        <rect x={FX - 12} y={FY - 12} width={FW + 24} height={FH + 24} fill={REVEAL} stroke={LINE} />
+        <rect x={FX} y={FY} width={FW} height={FH} fill="#fff" stroke={FRAME} strokeWidth="6" />
+        {sashes.map((x, i) => {
+          const sTop = top + 2
+          const sBot = bottom - 2
+          const rowH = (sBot - sTop) / f.rows
+          return (
+            <g key={i}>
+              {/* sash: one column of glass, horizontal muntins */}
+              <rect x={x} y={sTop} width={sashW} height={sBot - sTop} fill={FRAME} />
+              <rect x={x + 5} y={sTop + 5} width={sashW - 10} height={sBot - sTop - 10} fill={GLASS} />
+              {Array.from({ length: f.rows - 1 }, (_, r) => (
+                <rect key={r} x={x + 5} y={sTop + rowH * (r + 1) - 1.5} width={sashW - 10} height="3" fill={FRAME} />
+              ))}
+              {/* casement lever at the meeting side */}
+              <rect x={f.sashes > 1 ? (i === 0 ? x + sashW - 4 : x - 2) : x + sashW - 4} y={(sTop + sBot) / 2 - 2} width="6" height="4" fill="#3f342a" />
+              <rect x={f.sashes > 1 ? (i === 0 ? x + sashW - 10 : x - 2) : x + sashW - 10} y={(sTop + sBot) / 2 - 1} width="12" height="2" fill="#3f342a" />
+              {wsOn(i) && <rect x={x - 3} y={sTop - 3} width={sashW + 6} height={sBot - sTop + 6} fill="none" stroke={SEAL} strokeWidth="3" />}
+            </g>
+          )
+        })}
+        {f.sashes > 1 && <rect x={FX + FW / 2 - 2} y={top} width="4" height={bottom - top} fill={FRAME} />}
         {f.center && f.sashes > 1 && <line x1={FX + FW / 2} y1={top} x2={FX + FW / 2} y2={bottom} stroke={SEAL} strokeWidth="4" />}
         {/* screen cassette and pulled-down screen */}
         {f.screen && (
           <g>
-            <rect x={FX + 2} y={FY + 2} width={FW - 4} height="10" fill="#e2e8f0" stroke={MUTED} />
-            <rect x={FX + 6} y={FY + 12} width={FW - 12} height={FH - 20} fill="url(#mesh)" stroke={MUTED} strokeDasharray="4 3" />
+            <rect x={FX + 3} y={FY + 3} width={FW - 6} height="8" fill="#d6cfc4" stroke={FRAME} strokeWidth="0.5" />
+            <rect x={FX + 6} y={FY + 11} width={FW - 12} height={FH * 0.62} fill="url(#mesh)" stroke={MUTED} strokeWidth="0.5" />
+            <line x1={FX + FW / 2} y1={FY + 11 + FH * 0.62} x2={FX + FW / 2} y2={FY + 11 + FH * 0.62 + 18} stroke="#3f342a" strokeWidth="1" />
+            <ellipse cx={FX + FW / 2} cy={FY + 11 + FH * 0.62 + 22} rx="3" ry="4.5" fill="#3f342a" />
             {f.adhesive &&
               Array.from({ length: 14 }, (_, i) => (
                 <g key={i}>
@@ -120,20 +132,20 @@ export default function WindowDiagram({ opening, lines }) {
                   <circle cx={FX + FW - 6} cy={FY + 18 + (i * (FH - 30)) / 13} r="2" fill={GLUE} />
                 </g>
               ))}
-            {f.brush && <line x1={FX + 6} y1={FY + FH - 8} x2={FX + FW - 6} y2={FY + FH - 8} stroke={BRUSH} strokeWidth="4" />}
+            {f.brush && <line x1={FX + 6} y1={FY + 11 + FH * 0.62} x2={FX + FW - 6} y2={FY + 11 + FH * 0.62} stroke={BRUSH} strokeWidth="4" />}
           </g>
         )}
         {!f.screen && f.adhesive &&
           Array.from({ length: 12 }, (_, i) => <circle key={i} cx={FX + 4} cy={FY + 14 + (i * (FH - 28)) / 11} r="2" fill={GLUE} />)}
         <defs>
           <pattern id="mesh" width="6" height="6" patternUnits="userSpaceOnUse">
-            <path d="M0 0 L6 6 M6 0 L0 6" stroke={LINE} strokeWidth="0.6" />
+            <path d="M0 0 L6 6 M6 0 L0 6" stroke="#94a3b8" strokeWidth="0.4" />
           </pattern>
         </defs>
         {/* balloons */}
         {num('ws') && <Balloon x={f.newWsWhere === 'left' ? FX - 14 : FX + FW + 14} y={FY + 60} n={num('ws')} color={SEAL} />}
         {num('glue') && <Balloon x={FX + FW + 14} y={FY + 120} n={num('glue')} color={GLUE} />}
-        {num('brush') && <Balloon x={FX + FW + 14} y={FY + FH - 8} n={num('brush')} color={BRUSH} />}
+        {num('brush') && <Balloon x={FX + FW + 14} y={FY + 11 + FH * 0.62} n={num('brush')} color={BRUSH} />}
 
         {/* Cross-section of the slot */}
         {(f.adhesive || f.newWs) && (
