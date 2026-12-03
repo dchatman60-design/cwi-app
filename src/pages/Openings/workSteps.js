@@ -53,7 +53,7 @@ export function buildWorkSteps(opening, items = [], parts = []) {
     const list = where.length > 1 ? `${where.slice(0, -1).join(', ')} and ${where.at(-1)}` : where[0]
     const qlon = /q-lon|kerf-in/.test(seal?.text || '')
     steps.push(
-      `Remove the worn weatherstripping and furnish and install new ${withF(finishOf(seal), qlon ? 'Q-Lon kerf-in weatherstripping' : 'weatherstripping')} at ${list}, to the same standard as the home's other exterior doors.`,
+      `Furnish and install new ${withF(finishOf(seal), qlon ? 'Q-Lon kerf-in weatherstripping' : 'weatherstripping')} at ${list}, to the same standard as the home's other exterior doors.`,
     )
   }
 
