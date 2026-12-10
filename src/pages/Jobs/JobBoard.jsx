@@ -11,7 +11,7 @@ import { CLOSED_JOB_STATUSES, JOB_STATUSES, normalizeJobStatus } from './jobStat
 const COMPLETE_SHOWN = 12
 
 /** Hours worked, next visit and last visit per job, from the schedule. */
-function useJobVisits() {
+export function useJobVisits() {
   return useQuery('job-board-visits', async () => {
     const rows = must(
       await supabase

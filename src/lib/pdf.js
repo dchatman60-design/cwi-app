@@ -30,6 +30,8 @@ function loadScript(src) {
   })
 }
 
+export { loadScript }
+
 async function libs() {
   if (!window.jspdf) await loadScript(JSPDF_URL)
   let h2c = window.html2canvas
@@ -80,7 +82,7 @@ const COLOR_PROPS = [
  * Render `el` to a letter-size PDF Blob. The page is laid out `width` CSS px
  * wide (like a printed page) and broken between rows, paragraphs and sections.
  */
-export async function elementToPdf(el, { width = 760 } = {}) {
+export async function elementToPdf(el, { width = 760, orientation = 'portrait' } = {}) {
   const { jsPDF, html2canvas } = await libs()
   const breaks = []
   let totalHeight = 0
@@ -118,10 +120,11 @@ export async function elementToPdf(el, { width = 760 } = {}) {
     },
   })
 
-  const pdf = new jsPDF({ unit: 'in', format: 'letter', orientation: 'portrait' })
+  const landscape = orientation === 'landscape'
+  const pdf = new jsPDF({ unit: 'in', format: 'letter', orientation: landscape ? 'landscape' : 'portrait' })
   const margin = 0.5
-  const contentW = 8.5 - margin * 2
-  const contentH = 11 - margin * 2
+  const contentW = (landscape ? 11 : 8.5) - margin * 2
+  const contentH = (landscape ? 8.5 : 11) - margin * 2
   const pxPerIn = width / contentW
   const pageH = contentH * pxPerIn // CSS px per page
   const scale = canvas.width / width
@@ -154,7 +157,12 @@ export async function elementToPdf(el, { width = 760 } = {}) {
 
 /** Hand a finished PDF to the share sheet (Save to Files, Mail, Print…), or download it. */
 export async function sharePdf(blob, filename) {
-  const file = new File([blob], filename, { type: 'application/pdf' })
+  return shareFile(blob, filename, 'application/pdf')
+}
+
+/** Any finished file (PDF, spreadsheet…) to the share sheet, or download it. */
+export async function shareFile(blob, filename, type = blob.type) {
+  const file = new File([blob], filename, { type })
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file], title: filename })

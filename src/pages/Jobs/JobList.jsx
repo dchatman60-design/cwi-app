@@ -8,6 +8,7 @@ import { supabase } from '../../lib/supabase'
 import { must, useQuery } from '../../lib/useQuery'
 import JobBoard from './JobBoard'
 import JobForm from './JobForm'
+import JobReport from './JobReport'
 import {
   JOB_STATUSES,
   jobStatusLabel,
@@ -20,13 +21,14 @@ import {
 const VIEWS = [
   { value: 'list', label: 'List' },
   { value: 'board', label: 'Board' },
+  { value: 'report', label: 'Report' },
 ]
 
 export default function JobList() {
   const navigate = useNavigate()
   const { profile } = useAuth()
   const [params, setParams] = useSearchParams()
-  const view = params.get('view') === 'board' ? 'board' : 'list'
+  const view = ['board', 'report'].includes(params.get('view')) ? params.get('view') : 'list'
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('open')
   const [adding, setAdding] = useState(false)
@@ -69,20 +71,22 @@ export default function JobList() {
 
   return (
     <div>
+      <div className="print:hidden">
       <PageHeader
         title="Jobs"
-        subtitle={view === 'board' ? 'Proposal to complete' : 'Measurements, photos & diagrams'}
+        subtitle={view === 'list' ? 'Measurements, photos & diagrams' : view === 'report' ? 'Print, save as PDF or export' : 'Proposal to complete'}
         action={
           <Button onClick={() => setAdding(true)}>
             <PlusIcon className="size-5" /> New
           </Button>
         }
       />
+      </div>
 
-      <div className="space-y-3 px-4">
-        <Segmented options={VIEWS} value={view} onChange={(v) => setParams(v === 'board' ? { view: v } : {}, { replace: true })} />
+      <div className="space-y-3 px-4 print:px-0">
+        <Segmented options={VIEWS} value={view} onChange={(v) => setParams(v === 'list' ? {} : { view: v }, { replace: true })} className="print:hidden" />
 
-        <div className="relative">
+        <div className="relative print:hidden">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-slate-400" />
           <input
             type="search"
@@ -114,6 +118,7 @@ export default function JobList() {
         {loading && !data && <Spinner />}
 
         {data && view === 'board' && <JobBoard jobs={searched} onStatusChange={changeStatus} />}
+        {data && view === 'report' && <JobReport jobs={searched} />}
 
         {data && view === 'list' && jobs.length === 0 && (
           <EmptyState title={data.length ? 'No jobs match' : 'No jobs yet'}>

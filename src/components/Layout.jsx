@@ -108,7 +108,7 @@ export default function Layout() {
         <UploadStatus />
       </header>
 
-      <main className="mx-auto w-full max-w-3xl flex-1 pb-[calc(5.5rem+env(safe-area-inset-bottom))] print:pb-0">
+      <main className="mx-auto w-full max-w-3xl flex-1 pb-[calc(5.5rem+env(safe-area-inset-bottom))] print:max-w-none print:pb-0">
         <Suspense fallback={<Spinner />}>
           <Outlet />
         </Suspense>
