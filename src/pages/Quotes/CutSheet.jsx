@@ -127,7 +127,7 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
   const counts = countOpenings(worked.map((s) => s.opening))
   const [showPrices, setShowPrices] = useState(true)
   // Saved with the quote: one price per opening instead of Materials + Labor
-  const [combined, setCombined] = useState(Boolean(quote.cutsheet_combined))
+  const [combined, setCombined] = useState(quote.cutsheet_combined !== false)
   async function saveCombined(on) {
     setCombined(on)
     const { error } = await supabase.from('quotes').update({ cutsheet_combined: on }).eq('id', quote.id)
