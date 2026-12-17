@@ -69,7 +69,8 @@ export function buildWorkSteps(opening, items = [], parts = []) {
     steps.push('Weatherstrip the operable window so it closes tight against wind and water.')
   }
 
-  const threshold = lines.find((l) => /threshold(?! insert)/.test(l.text) && !/sweep|brush/.test(l.text))
+  // The catalog names sill covers "Threshold … - Sill Cover"; never take one for the threshold itself
+  const threshold = lines.find((l) => /threshold(?! insert)/.test(l.text) && !/sweep|brush|sill cover/.test(l.text))
   const insert = find(/threshold insert/)
   if (threshold) {
     const brass = /brass/.test(threshold.text)
