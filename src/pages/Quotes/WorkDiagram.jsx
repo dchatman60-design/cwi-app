@@ -18,9 +18,17 @@ const SMOKE = '#7c3aed'
 const BRASS = '#b8913f'
 const BRASS_DARK = '#8a6a2a'
 const BRONZE = '#5b4636'
+const BRONZE_DARK = '#3b2d22'
 const WOOD = '#d6b98c'
 const GLASS = '#e0f2fe'
 const FONT = 'Helvetica, Arial, sans-serif'
+
+// Threshold and sill cover are drawn in the color of the metal being quoted
+const METALS = {
+  brass: { fill: BRASS, line: BRASS_DARK },
+  bronze: { fill: BRONZE, line: BRONZE_DARK },
+  other: { fill: '#94a3b8', line: MUTED },
+}
 
 const has = (re, ...texts) => texts.some((t) => re.test(t))
 
@@ -37,11 +45,14 @@ export function doorFeatures(opening, rows, lines) {
           .filter(Boolean)
           .join(', ')
       : fallback
-  const brassy = (row) => /brass|bronze/i.test(`${row?.material || ''} ${row?.finish || ''} ${row?.part?.material || ''}`)
+  // Solid brass stays brass even in a bronze finish; null when nothing names a metal
+  const metalIn = (text) => (/brass/i.test(text) ? 'brass' : /bronze/i.test(text) ? 'bronze' : /alumin|anodized|black|white/i.test(text) ? 'other' : null)
+  const metalOf = (row) => metalIn(`${row?.material || ''} ${row?.finish || ''} ${row?.part?.material || ''}`)
 
   const interlockRow = find(/interlock(ing)? (metal )?weatherstrip|interlocking door seal, brass/)
   const seal = rows.find((r, i) => r !== interlockRow && /weatherstrip|door seal|q-lon/.test(rowText[i]))
-  const threshold = rows.find((r, i) => /threshold(?! insert)/.test(rowText[i]) && !/sweep|brush/.test(rowText[i]))
+  // The catalog names sill covers "Threshold … - Sill Cover"; never take one for the threshold itself
+  const threshold = rows.find((r, i) => /threshold(?! insert)/.test(rowText[i]) && !/sweep|brush|sill cover/.test(rowText[i]))
   const insert = find(/threshold insert/)
   const sill = find(/sill cover/)
   const sweep = find(/sweep|door bottom|brush/)
@@ -50,6 +61,9 @@ export function doorFeatures(opening, rows, lines) {
   const dado = has(/dado/, scope)
   // Concealed only when the work calls for it (a fire-rated door may get a surface sweep)
   const concealed = dado || has(/concealed|rout/, scope)
+
+  const thresholdMetal = has(/brass threshold/, scope) ? 'brass' : metalOf(threshold) || 'other'
+  const sillMetal = has(/brass sill cover/, scope) ? 'brass' : metalOf(sill) || metalIn(opening.finish || '') || (threshold ? thresholdMetal : 'other')
 
   return {
     leaves: Math.max(1, doorsIn(opening) || 1),
@@ -62,13 +76,13 @@ export function doorFeatures(opening, rows, lines) {
     interlock: interlockRow ? { label: label(interlockRow, 'Interlocking weatherstrip') } : null,
     seal: seal || (!interlockRow && has(/weatherstrip/, scope)) ? { label: label(seal, 'Weatherstripping') } : null,
     threshold: threshold
-      ? { label: label(threshold, 'Threshold'), brass: brassy(threshold) || has(/brass threshold/, scope), isNew: true }
+      ? { label: label(threshold, 'Threshold'), metal: thresholdMetal, isNew: true }
       : insert
-        ? { label: label(insert, 'Threshold insert'), brass: false, isNew: true, insert: true }
+        ? { label: label(insert, 'Threshold insert'), metal: 'other', isNew: true, insert: true }
         : has(/threshold/, scope.replace(/[^.]*(clear the floor and threshold|against the threshold)[^.]*\./g, ''))
-          ? { label: has(/caulk/, scope) ? 'Existing threshold, caulked and sealed' : 'Threshold', brass: false, isNew: false }
+          ? { label: has(/caulk/, scope) ? 'Existing threshold, caulked and sealed' : 'Threshold', metal: 'other', isNew: false }
           : null,
-    sill: sill || has(/sill cover/, scope) ? { label: label(sill, 'Sill cover'), brass: brassy(sill) || has(/brass sill cover/, scope) } : null,
+    sill: sill || has(/sill cover/, scope) ? { label: label(sill, 'Sill cover'), metal: sillMetal } : null,
     sweep: sweep || has(/sweep|brush seal|door bottom|bottom weatherstrip/, scope) ? { label: label(sweep, concealed ? 'Concealed brush sweep' : 'Door sweep'), concealed, dado } : null,
     bulb: bulb || has(/bulb seal/, scope) ? { label: label(bulb, 'Bulb seal') } : null,
     smoke: smoke || has(/smoke seal/, scope) ? { label: label(smoke, 'Smoke seal') } : null,
@@ -95,14 +109,17 @@ export default function WorkDiagram({ opening, rows, lines, measurements }) {
   const f = doorFeatures(opening, rows, lines)
   if (!f.seal && !f.interlock && !f.threshold && !f.sill && !f.sweep && !f.bulb && !f.smoke && !f.cornerPads) return null
 
+  const thColor = METALS[f.threshold?.metal || 'other']
+  const sillColor = METALS[f.sill?.metal || 'other']
+
   // Numbered key, in install order
   const key = []
   const add = (id, feat, color, where) => feat && key.push({ id, n: key.length + 1, color, label: feat.label, where })
   add('interlock', f.interlock, BRASS_DARK, 'Head and both jambs; strips on the door and frame engage when closed')
   add('seal', f.seal, SEAL, f.interlock ? (f.dutch ? 'Between the top and bottom halves' : 'Head and both jambs') : f.dutch ? 'Head, both jambs and between the top and bottom halves' : 'Head and both jambs')
   add('smoke', f.smoke, SMOKE, 'Frame stops, head and jambs')
-  add('threshold', f.threshold, f.threshold?.brass ? BRASS_DARK : MUTED, f.threshold?.isNew ? 'Full width at the floor' : 'At the floor')
-  add('sill', f.sill, BRASS_DARK, 'Over the floor edge outside the threshold')
+  add('threshold', f.threshold, thColor.line, f.threshold?.isNew ? 'Full width at the floor' : 'At the floor')
+  add('sill', f.sill, sillColor.line, 'Over the floor edge outside the threshold')
   add('sweep', f.sweep, SWEEP, f.sweep?.dado ? 'Set into a dado cut in the bottom of the door; hidden from view' : f.sweep?.concealed ? 'Set into a channel routed in the bottom of the door; hidden from view' : 'Bottom of the door')
   add('bulb', f.bulb, SEAL, 'Across the threshold')
   add('pads', f.cornerPads ? { label: 'Corner pads' } : null, SMOKE, 'Top and bottom corners of each panel, where the panels meet the frame')
@@ -181,16 +198,16 @@ export default function WorkDiagram({ opening, rows, lines, measurements }) {
           <polyline points={`${FX + 8},${floor - 2} ${FX + 8},${FY + 8} ${FX + FW - 8},${FY + 8} ${FX + FW - 8},${floor - 2}`} fill="none" stroke={SMOKE} strokeWidth="2" strokeDasharray="2 3" />
         )}
         {/* threshold + sill cover */}
-        {f.threshold && <rect x={FX - 4} y={floor - 6} width={FW + 8} height="8" fill={f.threshold.brass ? BRASS : '#94a3b8'} stroke={f.threshold.brass ? BRASS_DARK : MUTED} />}
-        {f.sill && <rect x={FX - 12} y={floor + 2} width={FW + 24} height="6" fill={BRASS} stroke={BRASS_DARK} />}
+        {f.threshold && <rect x={FX - 4} y={floor - 6} width={FW + 8} height="8" fill={thColor.fill} stroke={thColor.line} />}
+        {f.sill && <rect x={FX - 12} y={floor + 2} width={FW + 24} height="6" fill={sillColor.fill} stroke={sillColor.line} />}
         {f.bulb && Array.from({ length: 9 }, (_, i) => <circle key={i} cx={FX + 12 + (i * (FW - 24)) / 8} cy={floor - 8} r="2.5" fill="none" stroke={SEAL} strokeWidth="1.5" />)}
         <line x1="10" y1={floor + 8} x2={FX + FW + 30} y2={floor + 8} stroke={INK} strokeWidth="1" />
         {/* balloons */}
         {num('seal') && <Balloon x={FX + FW + 14} y={FY + 60} n={num('seal')} color={SEAL} />}
         {num('interlock') && <Balloon x={FX + FW + 14} y={FY + 130} n={num('interlock')} color={BRASS_DARK} />}
         {num('smoke') && <Balloon x={FX + FW + 14} y={FY + 100} n={num('smoke')} color={SMOKE} />}
-        {num('threshold') && <Balloon x={FX + FW + 14} y={floor - 10} n={num('threshold')} color={f.threshold.brass ? BRASS_DARK : MUTED} />}
-        {num('sill') && <Balloon x={FX - 16} y={floor - 14} n={num('sill')} color={BRASS_DARK} />}
+        {num('threshold') && <Balloon x={FX + FW + 14} y={floor - 10} n={num('threshold')} color={thColor.line} />}
+        {num('sill') && <Balloon x={FX - 16} y={floor - 14} n={num('sill')} color={sillColor.line} />}
         {num('sweep') && <Balloon x={FX + FW / 2} y={leafBottom - 22} n={num('sweep')} color={SWEEP} />}
         {num('pads') && <Balloon x={FX + FW + 14} y={FY + 18} n={num('pads')} color={SMOKE} />}
         {num('bulb') && <Balloon x={FX + FW / 2 + 26} y={leafBottom - 22} n={num('bulb')} color={SEAL} />}
@@ -223,12 +240,12 @@ export default function WorkDiagram({ opening, rows, lines, measurements }) {
             {f.threshold && (
               <polygon
                 points={`${thL},${sFloor} ${thL + 18},${sFloor - 13} ${thR - 18},${sFloor - 13} ${thR},${sFloor}`}
-                fill={f.threshold.brass ? BRASS : '#94a3b8'}
-                stroke={f.threshold.brass ? BRASS_DARK : MUTED}
+                fill={thColor.fill}
+                stroke={thColor.line}
               />
             )}
-            {f.threshold && f.threshold.brass && /water return/i.test(f.threshold.label) && (
-              <polyline points={`${thR - 18},${sFloor - 13} ${thR - 10},${sFloor - 19}`} stroke={BRASS_DARK} strokeWidth="3" fill="none" />
+            {f.threshold && f.threshold.metal !== 'other' && /water return/i.test(f.threshold.label) && (
+              <polyline points={`${thR - 18},${sFloor - 13} ${thR - 10},${sFloor - 19}`} stroke={thColor.line} strokeWidth="3" fill="none" />
             )}
             {/* sweep */}
             {f.sweep && (f.sweep.concealed ? (
@@ -249,7 +266,7 @@ export default function WorkDiagram({ opening, rows, lines, measurements }) {
             {f.bulb && <circle cx={doorR + 6} cy={sFloor - 17} r="5" fill="none" stroke={SEAL} strokeWidth="2" />}
             {/* sill cover */}
             {f.sill && (
-              <polyline points={`${thR - 2},${sFloor - 3} ${SX + 230},${sFloor - 3} ${SX + 230},${sFloor + 8}`} fill="none" stroke={BRASS_DARK} strokeWidth="4" />
+              <polyline points={`${thR - 2},${sFloor - 3} ${SX + 230},${sFloor - 3} ${SX + 230},${sFloor + 8}`} fill="none" stroke={sillColor.line} strokeWidth="4" />
             )}
             {/* leaders */}
             {num('sweep') && (
@@ -263,14 +280,14 @@ export default function WorkDiagram({ opening, rows, lines, measurements }) {
             )}
             {num('threshold') && (
               <g>
-                <line x1={(thL + thR) / 2 + 20} y1={sFloor - 8} x2={thR + 30} y2={sFloor - 60} stroke={f.threshold.brass ? BRASS_DARK : MUTED} />
-                <Balloon x={thR + 36} y={sFloor - 66} n={num('threshold')} color={f.threshold.brass ? BRASS_DARK : MUTED} />
+                <line x1={(thL + thR) / 2 + 20} y1={sFloor - 8} x2={thR + 30} y2={sFloor - 60} stroke={thColor.line} />
+                <Balloon x={thR + 36} y={sFloor - 66} n={num('threshold')} color={thColor.line} />
               </g>
             )}
             {num('sill') && (
               <g>
-                <line x1={SX + 210} y1={sFloor - 3} x2={SX + 222} y2={sFloor - 36} stroke={BRASS_DARK} />
-                <Balloon x={SX + 226} y={sFloor - 44} n={num('sill')} color={BRASS_DARK} />
+                <line x1={SX + 210} y1={sFloor - 3} x2={SX + 222} y2={sFloor - 36} stroke={sillColor.line} />
+                <Balloon x={SX + 226} y={sFloor - 44} n={num('sill')} color={sillColor.line} />
               </g>
             )}
             {num('bulb') && (
