@@ -137,7 +137,7 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
     }
   }
   const [showDiagrams, setShowDiagrams] = useState(true)
-  const [showParts, setShowParts] = useState(true)
+  const [showParts, setShowParts] = useState(false)
   const { data: partsData } = useParts()
   const parts = partsData || []
 

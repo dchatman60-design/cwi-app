@@ -74,7 +74,7 @@ export default function ProposalView({ quote, sections, totals, diagramsByOpenin
   const pdfName = `${quoteTitle(quote).replace(/[\\/:*?"<>|]+/g, '-')} - ${VIEWS.find((v) => v.value === view)?.label}.pdf`
   const ready = pdf.status === 'ready' && pdf.view === view
 
-  const [showPartPhotos, setShowPartPhotos] = useState(true)
+  const [showPartPhotos, setShowPartPhotos] = useState(false)
 
   async function handlePrint() {
     if (!printUnsupported()) return window.print()
