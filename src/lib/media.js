@@ -9,6 +9,7 @@
 import { useEffect, useState } from 'react'
 import { removeFiles, supabase } from './supabase'
 import { must, mustDelete } from './useQuery'
+import { loadScript } from './pdf'
 
 export const MEDIA_BUCKET = 'job-media'
 export const MEDIA_ACCEPT = 'image/*,video/*'
@@ -145,7 +146,44 @@ async function putObject(path, file, onProgress) {
   })
 }
 
+// iPhone photos are often HEIC (sometimes renamed .jpeg), which Chrome and
+// most browsers can't show. Check the file's own bytes and convert to JPEG
+// before upload, so every photo displays everywhere.
+const HEIC2ANY = 'https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js'
+async function isHeic(file) {
+  if (/image\/hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name)) return true
+  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer())
+  const brand = String.fromCharCode(...head.slice(4, 12))
+  return /^ftyp(heic|heix|heim|heis|hevc|hevx|mif1|msf1)/.test(brand)
+}
+async function toJpeg(file) {
+  let blob = null
+  try {
+    // Safari decodes HEIC natively
+    const bmp = await createImageBitmap(file)
+    const c = document.createElement('canvas')
+    c.width = bmp.width
+    c.height = bmp.height
+    c.getContext('2d').drawImage(bmp, 0, 0)
+    blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.88))
+  } catch {
+    // fall through to the converter
+  }
+  if (!blob) {
+    await loadScript(HEIC2ANY)
+    blob = await window.heic2any({ blob: file, toType: 'image/jpeg', quality: 0.88 })
+    if (Array.isArray(blob)) blob = blob[0]
+  }
+  const name = file.name.replace(/\.(hei[cf])(\.jpe?g)?$/i, '').replace(/\.jpe?g$/i, '') + '.jpg'
+  return new File([blob], name, { type: 'image/jpeg' })
+}
+
 async function uploadOne(item) {
+  if (item.kind === 'photo' && (await isHeic(item.file).catch(() => false))) {
+    const jpg = await toJpeg(item.file)
+    patch(item.id, { file: jpg, name: jpg.name, size: jpg.size })
+    item = { ...item, file: jpg, name: jpg.name, size: jpg.size }
+  }
   const path = `${item.jobId}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}-${safeName(item.name)}`
   await putObject(path, item.file, (p) => patch(item.id, { progress: Math.min(p, 0.99) }))
   const { error } = await supabase.from('job_media').insert({
