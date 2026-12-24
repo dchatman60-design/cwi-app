@@ -244,7 +244,8 @@ export default function ProposalView({ quote, sections, totals, diagramsByOpenin
             <h2 className="font-bold uppercase">Scope of work:</h2>
             {counts.openings > 0 && (
               <div className="font-semibold">
-                {plural(counts.openings, 'opening')} · {plural(counts.doors, 'door')}
+                {plural(counts.openings, 'opening')}
+                {counts.doors > 0 && <> · {plural(counts.doors, 'door')}</>}
               </div>
             )}
           </div>
