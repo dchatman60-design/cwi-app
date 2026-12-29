@@ -146,7 +146,8 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
   const priced = [...worked, ...(general && general.items.length ? [general] : [])]
   const subs = priced.map((s) => linesSubtotal(quote, s.items))
   const base = subs.reduce((a, b) => a + b, 0)
-  const labor = Number(totals.labor || 0)
+  // A manual price adjustment is spread across the doors the same way as install labor
+  const labor = Number(totals.labor || 0) + Number(totals.adjustment || 0)
   const prices = new Map()
   let given = 0
   const lastWithLines = subs.reduce((last, v, i) => (v > 0 ? i : last), -1)

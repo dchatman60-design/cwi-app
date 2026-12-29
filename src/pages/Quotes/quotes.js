@@ -50,13 +50,20 @@ export function quoteTotals(quote, items) {
   const services = items.filter(isService).reduce((sum, i) => sum + lineTotal(i), 0)
   const markup = material * Number(quote.multiplier || 0)
   const labor = Number(quote.labor_days || 0) * Number(quote.day_rate || 0)
+  const calculated = material + markup + services + labor
+  // A manual price replaces the calculated total; the difference is the adjustment
+  const override = quote.total_override == null || quote.total_override === '' ? null : Number(quote.total_override)
+  const total = override != null && Number.isFinite(override) ? override : calculated
   return {
     material,
     markup,
     materialWithMarkup: material + markup,
     services,
     labor,
-    total: material + markup + services + labor,
+    calculated,
+    adjustment: Math.round((total - calculated) * 100) / 100,
+    overridden: total !== calculated && override != null,
+    total,
   }
 }
 

@@ -505,9 +505,47 @@ export default function QuoteBuilder() {
               </dt>
               <dd>+ {currency(totals.labor)}</dd>
             </div>
-            <div className="flex justify-between border-t border-slate-200 pt-2 text-xl font-bold">
-              <dt>Proposal price</dt>
-              <dd>{currency(totals.total)}</dd>
+            {totals.overridden ? (
+              <>
+                <div className="flex justify-between border-t border-slate-200 pt-2 text-slate-600">
+                  <dt>Calculated price</dt>
+                  <dd>{currency(totals.calculated)}</dd>
+                </div>
+                <div className="flex justify-between font-semibold text-amber-700">
+                  <dt>Price adjustment</dt>
+                  <dd>
+                    {totals.adjustment > 0 ? '+ ' : '− '}
+                    {currency(Math.abs(totals.adjustment))}
+                  </dd>
+                </div>
+                <div className="flex justify-between text-xl font-bold">
+                  <dt>Proposal price (manual)</dt>
+                  <dd>{currency(totals.total)}</dd>
+                </div>
+              </>
+            ) : (
+              <div className="flex justify-between border-t border-slate-200 pt-2 text-xl font-bold">
+                <dt>Proposal price</dt>
+                <dd>{currency(totals.total)}</dd>
+              </div>
+            )}
+            <div className="mt-3 border-t border-slate-200 pt-3">
+              <span className="mb-1 block text-sm font-medium text-slate-700">Set the proposal price manually</span>
+              <div className="flex items-center gap-2">
+                <NumberInput
+                  value={quote.total_override ?? ''}
+                  placeholder={`Calculated: ${Math.round(totals.calculated * 100) / 100}`}
+                  onCommit={(total_override) => updateQuote({ total_override: total_override > 0 ? Math.round(total_override * 100) / 100 : null })}
+                />
+                {quote.total_override != null && (
+                  <Button variant="secondary" onClick={() => updateQuote({ total_override: null })}>
+                    Use calculated
+                  </Button>
+                )}
+              </div>
+              <p className="mt-1 text-xs text-slate-500">
+                Total Job on the proposal and cut sheet becomes this amount. The difference is spread across the doors like install labor and shows as a price adjustment on the internal breakdown. Parts and labor changes won't move a manual price — clear it to go back to the calculated total.
+              </p>
             </div>
             {jobCounts.doors > 0 && (
               <div className="flex justify-between text-sm text-slate-500">

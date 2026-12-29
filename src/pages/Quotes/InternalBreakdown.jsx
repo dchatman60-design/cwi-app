@@ -26,12 +26,13 @@ export default function InternalBreakdown({ quote, sections, totals, deposit, ba
   const subtotals = used.map((s) => linesSubtotal(quote, s.items))
   const base = subtotals.reduce((a, b) => a + b, 0)
   let given = 0
+  const pool = Number(totals.labor || 0) + Number(totals.adjustment || 0)
   const laborShares = subtotals.map((sub, i) => {
-    if (!totals.labor || base <= 0) return 0
+    if (!pool || base <= 0) return 0
     const share =
       i === subtotals.length - 1
-        ? Math.round((totals.labor - given) * 100) / 100
-        : Math.round(((totals.labor * sub) / base) * 100) / 100
+        ? Math.round((pool - given) * 100) / 100
+        : Math.round(((pool * sub) / base) * 100) / 100
     given += share
     return share
   })
@@ -81,6 +82,21 @@ export default function InternalBreakdown({ quote, sections, totals, deposit, ba
             </dt>
             <dd className="tabular-nums">{currency(totals.labor)}</dd>
           </div>
+          {totals.adjustment !== 0 && (
+            <>
+              <div className="flex justify-between gap-4 text-slate-600">
+                <dt>Calculated total</dt>
+                <dd className="tabular-nums">{currency(totals.calculated)}</dd>
+              </div>
+              <div className="flex justify-between gap-4 font-semibold text-red-700">
+                <dt>Price adjustment (manual price)</dt>
+                <dd className="tabular-nums">
+                  {totals.adjustment > 0 ? '+ ' : '− '}
+                  {currency(Math.abs(totals.adjustment))}
+                </dd>
+              </div>
+            </>
+          )}
           <div className="flex justify-between gap-4 border-t-2 border-slate-900 pt-1.5 text-base font-bold">
             <dt>Total Job</dt>
             <dd className="tabular-nums">{currency(totals.total)}</dd>
