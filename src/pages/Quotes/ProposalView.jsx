@@ -262,10 +262,20 @@ export default function ProposalView({ quote, sections, totals, diagramsByOpenin
                 )}
                 {sec.groups.map((g) => (
                   <div key={g.key} className="break-inside-avoid pl-4 sm:pl-6">
-                    <div className="font-semibold break-words">
-                      {g.label}
-                      {groupCount(g) && <span className="font-normal text-slate-600"> ({groupCount(g)})</span>}
-                    </div>
+                    {/* Openings that share the same work are listed one per line, so each is easy to find */}
+                    {g.openings.length > 1 ? (
+                      <div className="font-semibold break-words">
+                        {g.openings.map((o) => (
+                          <div key={o.id}>{o.opening_name}</div>
+                        ))}
+                        {groupCount(g) && <div className="text-sm font-normal text-slate-600">Same work at each ({groupCount(g)})</div>}
+                      </div>
+                    ) : (
+                      <div className="font-semibold break-words">
+                        {g.label}
+                        {groupCount(g) && <span className="font-normal text-slate-600"> ({groupCount(g)})</span>}
+                      </div>
+                    )}
                     {g.items.length > 0 && (
                       <ul className="mt-1 list-disc space-y-0.5 pl-6">
                         {g.items.map((line) => (
