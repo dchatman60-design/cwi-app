@@ -8,7 +8,7 @@ import { hasRealDescription } from '../Search/catalog'
 import { useState } from 'react'
 import SignedImage from '../../components/SignedImage'
 import { PART_BUCKET, partForItem, useParts } from '../../lib/parts'
-import { isService, linesSubtotal, quoteTotals } from './quotes'
+import { isService, linesSubtotal, quoteTotals, quoteDoorSteps } from './quotes'
 import WorkDiagram from './WorkDiagram'
 import { supabase } from '../../lib/supabase'
 import { toast } from '../../lib/toast'
@@ -121,7 +121,10 @@ function Measurements({ list }) {
  */
 export default function CutSheet({ quote, sections, totals, toName, toCompany, re, date }) {
   const worked = sections.filter(
-    (s) => s.opening && (s.items.length || (!quote.items_only && (s.opening.scope_items || []).length)),
+    (s) =>
+      s.opening &&
+      (s.items.length ||
+        (quote.items_only ? quoteDoorSteps(quote, s.opening.id).length : (s.opening.scope_items || []).length)),
   )
   const general = sections.find((s) => !s.opening)
   const counts = countOpenings(worked.map((s) => s.opening))
@@ -189,7 +192,7 @@ export default function CutSheet({ quote, sections, totals, toName, toCompany, r
     // Plain "Labor" lines are pricing, not a work step
     const services = sec.items.filter((i) => isService(i) && !partForItem(i, parts) && !/^\s*labor\s*$/i.test(i.description || '')).map((i) => i.description)
     const partPhotos = showParts ? rows.filter((r) => r.part?.photos[0]) : []
-    const lines = o && !quote.items_only ? scopeLines(o) : []
+    const lines = !o ? [] : quote.items_only ? quoteDoorSteps(quote, o.id) : scopeLines(o)
     const n = o ? doorsIn(o) : 0
     return (
       <section key={sec.key} className="break-inside-avoid border-t border-slate-300 pt-3">

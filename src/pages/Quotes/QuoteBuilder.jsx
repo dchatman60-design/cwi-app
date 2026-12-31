@@ -10,6 +10,8 @@ import { toast } from '../../lib/toast'
 import { must, mustDelete, useQuery } from '../../lib/useQuery'
 import { hasValue, partLabel, sortByPart } from '../Drawing/measurementParts'
 import MoveToOpeningSheet from '../Openings/MoveToOpeningSheet'
+import WorkStepsSheet from '../Openings/WorkStepsSheet'
+import CopyDoorSheet from './CopyDoorSheet'
 import { countOpenings, doorsIn, openingTypeLabel, sortOpenings } from '../Openings/openings'
 import AddProductSheet from './AddProductSheet'
 import ProposalView from './ProposalView'
@@ -22,6 +24,7 @@ import {
   linesSubtotal,
   MULTIPLIERS,
   QUOTE_STATUSES,
+  quoteDoorSteps,
   quoteTitle,
   quoteTotals,
   rememberQuote,
@@ -59,6 +62,8 @@ export default function QuoteBuilder() {
   const [params, setParams] = useSearchParams()
   const [adding, setAdding] = useState(null) // { kind: 'product' | 'service', opening }
   const [moving, setMoving] = useState(null) // section to move lines/measurements out of
+  const [copying, setCopying] = useState(null) // opening whose lines are being copied to other doors
+  const [editingSteps, setEditingSteps] = useState(null) // opening whose option work steps are being edited
   const [deleting, setDeleting] = useState(false)
 
   const quoteQ = useQuery(`quote:${id}`, async () =>
@@ -336,6 +341,32 @@ export default function QuoteBuilder() {
                 <PlusIcon className="size-5" /> Labor
               </Button>
             </div>
+            {opening && quote.items_only && (
+              <div className="mt-3 rounded-xl bg-white p-3 ring-1 ring-slate-200">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="text-sm font-semibold">Work steps on this option</span>
+                  <button type="button" className="text-sm font-semibold text-blue-700" onClick={() => setEditingSteps(opening)}>
+                    {quoteDoorSteps(quote, opening.id).length ? 'Edit' : 'Add steps'}
+                  </button>
+                </div>
+                {quoteDoorSteps(quote, opening.id).length ? (
+                  <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-sm text-slate-700">
+                    {quoteDoorSteps(quote, opening.id).map((st, i) => (
+                      <li key={i} className="break-words">{st}</li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="mt-1 text-xs text-slate-500">
+                    None yet — the proposal will describe this door from its lines. Steps added here print only on this option.
+                  </p>
+                )}
+              </div>
+            )}
+            {opening && section.items.length > 0 && (openings || []).length > 1 && (
+              <Button variant="ghost" className="mt-1 w-full" onClick={() => setCopying(opening)}>
+                Copy this door to other doors…
+              </Button>
+            )}
             {opening && (section.items.length > 0 || section.measurements.length > 0) && (
               <Button variant="ghost" className="mt-1 w-full" onClick={() => setMoving(section)}>
                 Move to another opening…
@@ -556,13 +587,38 @@ export default function QuoteBuilder() {
           </dl>
         </Card>
 
-        {!quote.items_only && <OptionsCard quote={quote} />}
+        {!quote.items_only && <OptionsCard quote={quote} openings={openings || []} items={items} />}
 
         <Button variant="dangerOutline" className="mt-8 w-full" onClick={deleteQuote} disabled={deleting}>
           {deleting ? 'Deleting…' : 'Delete quote'}
         </Button>
       </section>
 
+      {copying && (
+        <CopyDoorSheet
+          quote={quote}
+          source={copying}
+          items={items}
+          openings={sortOpenings(openings || [])}
+          onDone={(patch) => {
+            if (patch) quoteQ.mutate((q) => ({ ...q, ...patch }))
+            itemsQ.reload()
+          }}
+          onClose={() => setCopying(null)}
+        />
+      )}
+      {editingSteps && (
+        <WorkStepsSheet
+          title={`Option steps — ${editingSteps.opening_name}`}
+          initial={
+            quoteDoorSteps(quote, editingSteps.id).length
+              ? quoteDoorSteps(quote, editingSteps.id)
+              : (editingSteps.scope_items || []).filter(Boolean)
+          }
+          onSave={(steps) => updateQuote({ opening_scope: { ...(quote.opening_scope || {}), [editingSteps.id]: steps } })}
+          onClose={() => setEditingSteps(null)}
+        />
+      )}
       {adding?.kind === 'product' && <AddProductSheet onAdd={addProduct} onClose={() => setAdding(null)} />}
       {moving && (
         <MoveToOpeningSheet

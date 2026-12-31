@@ -156,3 +156,9 @@ export function lastQuoteId() {
     return null
   }
 }
+
+/** Work steps saved on this quote for one door (option quotes); [] when none. */
+export function quoteDoorSteps(quote, openingId) {
+  const steps = quote?.opening_scope?.[openingId]
+  return Array.isArray(steps) ? steps.filter((x) => x && String(x).trim()) : []
+}

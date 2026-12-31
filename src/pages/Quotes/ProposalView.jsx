@@ -13,7 +13,7 @@ import { PartPhotoStrip } from '../../components/PartPhoto'
 import CutSheet, { describeMaterial } from './CutSheet'
 import { useQuoteOptions } from './QuoteOptions'
 import InternalBreakdown from './InternalBreakdown'
-import { isService, quoteTitle, quoteTotals, SERVICE_UNITS } from './quotes'
+import { isService, quoteDoorSteps, quoteTitle, quoteTotals, SERVICE_UNITS } from './quotes'
 
 function qtyLabel(item) {
   const qty = trimNumber(item.quantity)
@@ -117,14 +117,21 @@ export default function ProposalView({ quote, sections, totals, diagramsByOpenin
   ]
   // Option / add-on quotes: only the doors with lines here, described by those lines
   const itemsOnly = Boolean(quote.items_only)
+  // Option quotes can carry their own work steps per door (quote.opening_scope)
+  const optionSteps = (sec) => (itemsOnly ? quoteDoorSteps(quote, sec.opening.id) : [])
   const doorSections = sections.filter(
-    (sec) => sec.opening && (sec.items.length || (!itemsOnly && (sec.opening.scope_items || []).length)),
+    (sec) =>
+      sec.opening &&
+      (sec.items.length || optionSteps(sec).length || (!itemsOnly && (sec.opening.scope_items || []).length)),
   )
   const doors = doorSections.map((sec) => ({
     ...sec.opening,
     finish: itemsOnly ? null : sec.opening.finish,
-    scope_items:
-      !itemsOnly && (sec.opening.scope_items || []).length ? sec.opening.scope_items : fallbackScope(sec.items),
+    scope_items: optionSteps(sec).length
+      ? optionSteps(sec)
+      : !itemsOnly && (sec.opening.scope_items || []).length
+        ? sec.opening.scope_items
+        : fallbackScope(sec.items),
     section: sec,
   }))
   // With details on, every door is listed on its own with its products
